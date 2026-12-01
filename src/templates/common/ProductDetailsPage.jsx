@@ -23,6 +23,7 @@ import toast from "react-hot-toast";
 import { getProductImage, getAllProductImages } from "../../utils/productImage";
 import { isOutOfStock, getProductStock, getStockStatus } from "../../utils/stockUtils";
 import baseApi from "../../api/baseApi";
+import { BulkPurchaseSection } from "../../Components/B2B";
 
 export default function ProductDetailsPage({
   product = {},
@@ -391,6 +392,21 @@ export default function ProductDetailsPage({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Production-Ready B2B Bulk Purchase & RFQ Section */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 mb-8">
+        <BulkPurchaseSection
+          product={product}
+          basePrice={effectivePrice}
+          onAddToCart={({ product: bulkProd, quantity: bulkQuantity }) => {
+            if (onAddToCart) {
+              onAddToCart(bulkProd, bulkQuantity);
+            } else {
+              dispatch(addToCart({ product: bulkProd, quantity: bulkQuantity }));
+            }
+          }}
+        />
       </div>
 
       {/* StarlingTales-Style Accordion / Tabs: Description, Specs, Shipping & Policies */}

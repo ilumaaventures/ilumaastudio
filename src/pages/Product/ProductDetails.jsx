@@ -35,6 +35,8 @@ import {
   HelpCircle,
   ArrowRight,
   Scale,
+  RefreshCw,
+  Info,
 } from "lucide-react";
 import {
   getProductById,
@@ -54,6 +56,7 @@ import { getProductFlashDealStatus } from "../../api/flashDealService";
 import ProductCard from "../../Components/ProductCard";
 import { NEARBY_PRODUCTS, NEARBY_GIFTS } from "../../data/nearbyMockData";
 import toast from "react-hot-toast";
+import { BulkPurchaseSection } from "../../Components/B2B";
 
 const DEFAULT_POLICIES = [
   {
@@ -717,6 +720,65 @@ function ProductDetails() {
                 <span className="text-3xl font-black text-[#2563eb]">
                   ₹{effectivePrice.toLocaleString()}
                 </span>
+
+                {/* Multi Currency Selector */}
+                <select
+                  className="text-xs text-slate-500 border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
+                  defaultValue="INR"
+                >
+                  <option value="INR">INR - Indian Rupee (₹)</option>
+                  <option value="USD">USD - US Dollar ($)</option>
+                  <option value="EUR">EUR - Euro (€)</option>
+                  <option value="GBP">GBP - British Pound (£)</option>
+                  <option value="AED">AED - UAE Dirham (د.إ)</option>
+                  <option value="AUD">AUD - Australian Dollar (A$)</option>
+                  <option value="CAD">CAD - Canadian Dollar (C$)</option>
+                  <option value="CHF">CHF - Swiss Franc</option>
+                  <option value="CNY">CNY - Chinese Yuan (¥)</option>
+                  <option value="JPY">JPY - Japanese Yen (¥)</option>
+                  <option value="SGD">SGD - Singapore Dollar (S$)</option>
+                  <option value="HKD">HKD - Hong Kong Dollar (HK$)</option>
+                  <option value="NZD">NZD - New Zealand Dollar (NZ$)</option>
+                  <option value="SAR">SAR - Saudi Riyal (﷼)</option>
+                  <option value="QAR">QAR - Qatari Riyal</option>
+                  <option value="KWD">KWD - Kuwaiti Dinar</option>
+                  <option value="BHD">BHD - Bahraini Dinar</option>
+                  <option value="OMR">OMR - Omani Rial</option>
+                  <option value="MYR">MYR - Malaysian Ringgit (RM)</option>
+                  <option value="THB">THB - Thai Baht (฿)</option>
+                  <option value="IDR">IDR - Indonesian Rupiah (Rp)</option>
+                  <option value="PHP">PHP - Philippine Peso (₱)</option>
+                  <option value="KRW">KRW - South Korean Won (₩)</option>
+                  <option value="TWD">TWD - Taiwan Dollar (NT$)</option>
+                  <option value="BDT">BDT - Bangladeshi Taka (৳)</option>
+                  <option value="PKR">PKR - Pakistani Rupee (₨)</option>
+                  <option value="LKR">LKR - Sri Lankan Rupee (Rs)</option>
+                  <option value="NPR">NPR - Nepalese Rupee (Rs)</option>
+                  <option value="ZAR">ZAR - South African Rand (R)</option>
+                  <option value="NGN">NGN - Nigerian Naira (₦)</option>
+                  <option value="KES">KES - Kenyan Shilling</option>
+                  <option value="EGP">EGP - Egyptian Pound (£)</option>
+                  <option value="MAD">MAD - Moroccan Dirham</option>
+                  <option value="TRY">TRY - Turkish Lira (₺)</option>
+                  <option value="RUB">RUB - Russian Ruble (₽)</option>
+                  <option value="UAH">UAH - Ukrainian Hryvnia (₴)</option>
+                  <option value="PLN">PLN - Polish Zloty (zł)</option>
+                  <option value="SEK">SEK - Swedish Krona</option>
+                  <option value="NOK">NOK - Norwegian Krone</option>
+                  <option value="DKK">DKK - Danish Krone</option>
+                  <option value="CZK">CZK - Czech Koruna</option>
+                  <option value="HUF">HUF - Hungarian Forint</option>
+                  <option value="RON">RON - Romanian Leu</option>
+                  <option value="BGN">BGN - Bulgarian Lev</option>
+                  <option value="ILS">ILS - Israeli New Shekel (₪)</option>
+                  <option value="MXN">MXN - Mexican Peso ($)</option>
+                  <option value="BRL">BRL - Brazilian Real (R$)</option>
+                  <option value="ARS">ARS - Argentine Peso ($)</option>
+                  <option value="CLP">CLP - Chilean Peso ($)</option>
+                  <option value="COP">COP - Colombian Peso ($)</option>
+                  <option value="PEN">PEN - Peruvian Sol (S/)</option>
+                </select>
+
                 {effectiveCompareAtPrice &&
                   effectiveCompareAtPrice > effectivePrice && (
                     <span className="text-sm text-slate-400 line-through">
@@ -1494,6 +1556,49 @@ function ProductDetails() {
             </div>
           )}
         </div>
+
+        {/* Production-Grade B2B Bulk Purchase & RFQ Section (Shown when allowed in DB) */}
+        {Boolean(
+          displayProduct?.bulkPurchasing?.enabled ||
+          displayProduct?.bulkPurchasing?.purchaseType === "Bulk" ||
+          displayProduct?.bulkPurchasing?.purchaseType === "Hybrid" ||
+          displayProduct?.bulkPurchasing?.purchaseType === "RFQ" ||
+          displayProduct?.allowBulkPurchasing ||
+          displayProduct?.isBulkAllowed,
+        ) && (
+          <BulkPurchaseSection
+            product={displayProduct}
+            basePrice={effectivePrice}
+            onAddToCart={({ product: bulkProd, quantity: bulkQuantity }) => {
+              dispatch(
+                addToCart({
+                  product: {
+                    _id: bulkProd._id,
+                    name: bulkProd.name,
+                    price: bulkProd.price,
+                    originalPrice: bulkProd.originalPrice,
+                    image: selectedImage || displayProduct.images?.[0]?.url,
+                    category: displayProduct.category,
+                    categoryTax:
+                      typeof displayProduct.category === "object"
+                        ? (displayProduct.category?.tax ?? 0)
+                        : 0,
+                    source: "studio",
+                    selectedVariant: activeVariant
+                      ? {
+                          sku: activeVariant.sku,
+                          optionValues: activeVariant.optionValues,
+                          price: activeVariant.price,
+                        }
+                      : null,
+                  },
+                  quantity: bulkQuantity,
+                }),
+              );
+            }}
+            className="mt-6"
+          />
+        )}
 
         {/* Recommendations / Related Products Section */}
         <section className="space-y-6 pt-4">

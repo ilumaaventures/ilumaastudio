@@ -32,6 +32,7 @@ import toast from "react-hot-toast";
 import { useStore } from "./StoreContext";
 import ProductReviewsSection from "../StarlingTales/components/ProductReviewsSection";
 import { ProductDetailSkeleton } from "../StarlingTales/components/StarlingSkeletons";
+import { BulkPurchaseSection } from "../../Components/B2B";
 
 export default function ProductDetails() {
   const { businessName: paramBusinessName, id } = useParams();
@@ -516,6 +517,28 @@ export default function ProductDetails() {
             </div>
           </div>
         </div>
+
+        {/* Bulk Purchase & RFQ Section */}
+        <BulkPurchaseSection
+          product={product}
+          basePrice={effectivePrice}
+          onAddToCart={({ product: bulkProd, quantity: bulkQuantity }) => {
+            dispatch(
+              addToCart({
+                product: {
+                  ...product,
+                  price: bulkProd.price,
+                  originalPrice: bulkProd.originalPrice,
+                  source: "store",
+                  storeName: businessName || store?.businessName || null,
+                  storeSlug: businessName || null,
+                },
+                quantity: bulkQuantity,
+              })
+            );
+          }}
+          className="mt-6 mb-8"
+        />
 
         {/* Detailed Product Information Tabs */}
         <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">

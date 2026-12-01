@@ -526,6 +526,14 @@ export default function ProductCard({
               {discountPercent}% OFF
             </span>
           )}
+          <div className="flex items-center gap-1.5 mt-1">
+            <span className="rounded-sm bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 border border-emerald-100 whitespace-nowrap">
+              Bulk Available
+            </span>
+            <span className="text-[10px] font-semibold text-gray-500 whitespace-nowrap">
+              MOQ: 10 units
+            </span>
+          </div>
         </div>
       </div>
 
