@@ -24,11 +24,16 @@ import {
   X,
   AlertCircle,
   KeyRound,
+  Boxes,
+  CalendarCheck,
+  ShoppingBag,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { registerBusiness, sendOTP, verifyOTP } from "../../api/authService";
 import baseApi from "../../api/baseApi";
+import { registerOnBkonnect } from "../../api/bkonnect";
+import PasswordStrengthMeter from "../../Components/PasswordStrengthMeter";
 
 const BUSINESS_TYPES = [
   { value: "PRIVATE_LIMITED", label: "Private Limited Company" },
@@ -60,8 +65,298 @@ const BUSINESS_SIZES = [
   "500+ Employees",
 ];
 
+const getCategoryScope = (categoryVal, businessCategoriesList = []) => {
+  if (!categoryVal) return "ECOMMERCE";
+
+  const found = businessCategoriesList.find(
+    (c) =>
+      c._id === categoryVal || c.code === categoryVal || c.name === categoryVal,
+  );
+  if (found) {
+    const code = (found.code || "").toUpperCase();
+    const name = (found.name || "").toLowerCase();
+    if (code === "SERVICE" || name.includes("service")) return "SERVICE";
+    if (
+      code === "BUSINESS" ||
+      code === "OTHER" ||
+      name.includes("both") ||
+      name.includes("brand") ||
+      name.includes("busi")
+    )
+      return "BOTH";
+    return "ECOMMERCE";
+  }
+
+  const str = String(categoryVal).toUpperCase();
+  if (str.includes("SERV")) return "SERVICE";
+  if (
+    str.includes("BOTH") ||
+    str.includes("BUSI") ||
+    str.includes("BRAND") ||
+    str === "OTHER"
+  )
+    return "BOTH";
+  return "ECOMMERCE";
+};
+
+const getPlanScope = (plan) => {
+  const scope = (plan?.businessCategoryScope || "").toUpperCase();
+  if (scope === "SERVICE") return "SERVICE";
+  if (scope === "ECOMMERCE" || scope === "GIFTING") return "ECOMMERCE";
+  if (scope === "BOTH" || scope === "BUSINESS") return "BOTH";
+
+  const catCode = (
+    plan?.businessCategory?.code ||
+    plan?.businessCategory?.name ||
+    ""
+  ).toUpperCase();
+  if (catCode.includes("SERVICE")) return "SERVICE";
+  if (
+    catCode.includes("ECOMMERCE") ||
+    catCode.includes("RETAIL") ||
+    catCode.includes("PRODUCT")
+  )
+    return "ECOMMERCE";
+  if (
+    catCode.includes("BOTH") ||
+    catCode.includes("BRAND") ||
+    catCode.includes("BUSINESS")
+  )
+    return "BOTH";
+
+  const nameUpper = String(plan?.name || "").toUpperCase();
+  if (nameUpper.includes("BOTH")) return "BOTH";
+  if (nameUpper.includes("SERVICE")) return "SERVICE";
+
+  return "ECOMMERCE";
+};
+
+const formatLimit = (val, suffix = "") => {
+  if (val === undefined || val === null || val === "") return "Unlimited";
+  if (typeof val === "string") return val;
+  if (typeof val === "number") {
+    if (val < 0) return "Unlimited";
+    return suffix
+      ? `${val.toLocaleString("en-IN")} ${suffix}`
+      : val.toLocaleString("en-IN");
+  }
+  return String(val);
+};
+
+const getFallbackPlans = (categoryScope) => {
+  const isService = categoryScope === "SERVICE";
+  const isBoth = categoryScope === "BOTH";
+
+  return [
+    {
+      _id: "launch",
+      name: "Launch",
+      description: isService
+        ? "Essential appointment booking & client desk for independent providers."
+        : isBoth
+          ? "Essential multi-channel setup with online storefront & booking desk."
+          : "Essential online shop setup with product catalog, cart & checkout.",
+      pricing: { monthly: 0, yearly: 0 },
+      popular: false,
+      businessCategoryScope: isService
+        ? "SERVICE"
+        : isBoth
+          ? "BUSINESS"
+          : "ECOMMERCE",
+      limits: {
+        maxProducts: isService ? 0 : 50,
+        maxWarehouses: isService ? 0 : 1,
+        maxServices: isService || isBoth ? 10 : 0,
+        maxBookings: isService || isBoth ? 50 : 0,
+        maxEnquiries: 100,
+        maxEmployees: 1,
+        maxVendors: 1,
+        maxTemplates: 1,
+        recycleBinDays: 7,
+      },
+      features: isService
+        ? [
+            "Online appointment booking",
+            "Service catalog & pricing",
+            "Client inquiry desk",
+            "Email notifications",
+            "1 staff account",
+          ]
+        : isBoth
+          ? [
+              "Unified product & service catalog",
+              "Basic storefront & bookings",
+              "Inventory & order tracking",
+              "Customer inquiries",
+              "1 staff account",
+            ]
+          : [
+              "Up to 50 product listings",
+              "Standard checkout & cart",
+              "Order management",
+              "1 warehouse location",
+              "1 staff account",
+            ],
+    },
+    {
+      _id: "growth",
+      name: isBoth ? "Growth Both" : "Growth",
+      description: isService
+        ? "Advanced scheduling, staff allocation & client CRM for growing clinics & agencies."
+        : isBoth
+          ? "Scale hybrid operations powering retail storefront and appointment booking."
+          : "Scale sales with coupon engine, multi-warehouse shipping and advanced analytics.",
+      pricing: {
+        monthly: 199,
+        yearly: 1990,
+        comparisonMonthly: 349,
+        comparisonYearly: 3490,
+      },
+      popular: true,
+      businessCategoryScope: isService
+        ? "SERVICE"
+        : isBoth
+          ? "BUSINESS"
+          : "ECOMMERCE",
+      limits: {
+        maxProducts: isService ? 0 : 500,
+        maxWarehouses: isService ? 0 : 2,
+        maxServices: isService || isBoth ? 50 : 0,
+        maxBookings: isService || isBoth ? 500 : 0,
+        maxEnquiries: 1000,
+        maxEmployees: 5,
+        maxVendors: 3,
+        maxTemplates: 5,
+        recycleBinDays: 30,
+      },
+      features: isService
+        ? [
+            "Up to 50 active services",
+            "500 monthly bookings",
+            "Automated booking reminders",
+            "Multi-staff calendar assignment",
+            "Customer review collection",
+            "Advanced service analytics",
+          ]
+        : isBoth
+          ? [
+              "500 products & 50 active services",
+              "Unified checkout & booking calendar",
+              "POS integration & barcode support",
+              "Multi-staff & vendor coordination",
+              "Storefront builder with 5 themes",
+              "Comprehensive business analytics",
+            ]
+          : [
+              "Up to 500 product catalog",
+              "2 warehouse hubs & dispatch",
+              "Promotions & coupon engine",
+              "Inventory low-stock alerts",
+              "Storefront builder with 5 themes",
+              "Sales reports & revenue analytics",
+            ],
+    },
+    {
+      _id: "scale",
+      name: isBoth ? "Scale Both" : isService ? "Scale 123" : "Scale",
+      description: isService
+        ? "Enterprise-grade booking infrastructure for multi-location healthcare and consulting firms."
+        : isBoth
+          ? "Full-scale commerce and booking powerhouse with dedicated POS, APIs & multi-location."
+          : "Maximum capacity enterprise ecommerce with multi-warehouse and high-volume order routing.",
+      pricing: {
+        monthly: 499,
+        yearly: 5400,
+        comparisonMonthly: 799,
+        comparisonYearly: 7990,
+      },
+      popular: false,
+      businessCategoryScope: isService
+        ? "SERVICE"
+        : isBoth
+          ? "BUSINESS"
+          : "ECOMMERCE",
+      limits: {
+        maxProducts: isService ? 0 : 5000,
+        maxWarehouses: isService ? 0 : 5,
+        maxServices: isService || isBoth ? 250 : 0,
+        maxBookings: isService || isBoth ? 2500 : 0,
+        maxEnquiries: 5000,
+        maxEmployees: 15,
+        maxVendors: 10,
+        maxTemplates: 15,
+        recycleBinDays: 60,
+      },
+      features: isService
+        ? [
+            "Unlimited active services & custom pricing",
+            "2,500 monthly bookings",
+            "Dedicated booking desk & scheduling",
+            "Multi-location agency support",
+            "Priority SLA support & onboarding",
+          ]
+        : isBoth
+          ? [
+              "5,000 products & 250 services",
+              "High-volume catalog & multi-location",
+              "Dedicated POS & booking desk",
+              "Role-based permissions & audit logs",
+              "Priority 24/7 technical support",
+            ]
+          : [
+              "5,000 product catalog",
+              "5 regional warehouse fulfillment hubs",
+              "Bulk order import & export",
+              "Automated courier dispatch APIs",
+              "Priority SLA support & onboarding",
+            ],
+    },
+  ];
+};
+
 export default function BusinessRegistration() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialPlanParam = searchParams.get("plan") || "";
+  const initialCategoryParam = searchParams.get("category") || "";
+
+  const resolveInitialCategory = (fetchedCats = []) => {
+    const lower = (initialCategoryParam || "").toLowerCase();
+    if (fetchedCats.length > 0) {
+      if (lower.includes("service")) {
+        const found = fetchedCats.find(
+          (c) =>
+            (c.code || "").toUpperCase() === "SERVICE" ||
+            (c.name || "").toLowerCase().includes("service"),
+        );
+        if (found) return found._id;
+      }
+      if (
+        lower.includes("both") ||
+        lower.includes("busin") ||
+        lower.includes("brand")
+      ) {
+        const found = fetchedCats.find(
+          (c) =>
+            (c.code || "").toUpperCase() === "BUSINESS" ||
+            (c.name || "").toLowerCase().includes("both") ||
+            (c.name || "").toLowerCase().includes("brand") ||
+            (c.name || "").toLowerCase().includes("busin"),
+        );
+        if (found) return found._id;
+      }
+      const ecom = fetchedCats.find(
+        (c) =>
+          (c.code || "").toUpperCase() === "ECOMMERCE" ||
+          (c.name || "").toLowerCase().includes("e-com") ||
+          (c.name || "").toLowerCase().includes("market"),
+      );
+      if (ecom) return ecom._id;
+      return fetchedCats[0]._id;
+    }
+    return "ECOMMERCE";
+  };
+
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -76,14 +371,14 @@ export default function BusinessRegistration() {
   const [formData, setFormData] = useState({
     legal_business_name: "",
     business_type: "",
-    business_category: "",
+    business_category: resolveInitialCategory(),
     business_size: "1-10 Employees",
     business_email: "",
     business_phone: "",
     linkedin_url: "",
     website_url: "",
     ownerPassword: "",
-    plan: "",
+    plan: initialPlanParam || "",
   });
 
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -92,6 +387,7 @@ export default function BusinessRegistration() {
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [showOtpModal, setShowOtpModal] = useState(false);
+  const [pendingAction, setPendingAction] = useState("next_step"); // 'quick_submit' | 'next_step'
   const [otpCode, setOtpCode] = useState(["", "", "", "", "", ""]);
   const [otpSending, setOtpSending] = useState(false);
   const [otpVerifying, setOtpVerifying] = useState(false);
@@ -119,6 +415,7 @@ export default function BusinessRegistration() {
       [name]: value,
     }));
   };
+
   const validateStep1 = () => {
     if (!formData.legal_business_name.trim()) {
       toast.error("Legal Business Name is required.");
@@ -137,15 +434,10 @@ export default function BusinessRegistration() {
       toast.error("Password must be at least 6 characters long.");
       return false;
     }
-    return true;
-  };
-
-  const validateStep2 = () => {
     if (!formData.business_phone.trim()) {
-      toast.error("Contact phone number is required.");
+      toast.error("Mobile number is required.");
       return false;
     }
-
     const digitsOnly = formData.business_phone
       .trim()
       .replace(/[\s\-\(\)\+]/g, "");
@@ -156,20 +448,29 @@ export default function BusinessRegistration() {
       toast.error("Please enter a valid 10 or 12 digit mobile number.");
       return false;
     }
+    if (!formData.business_category) {
+      toast.error("Please select a Business Category.");
+      return false;
+    }
     return true;
   };
 
-  const handleInitiateOtp = async () => {
+  const validateStep2 = () => {
+    return true;
+  };
+
+  const handleInitiateOtp = async (action = "next_step") => {
     if (!validateStep1()) return;
 
     try {
+      setPendingAction(action);
       setOtpSending(true);
       setOtpError("");
       setOtpCode(["", "", "", "", "", ""]);
       await sendOTP(
         formData.legal_business_name,
         formData.business_email,
-        "business_registration"
+        "business_registration",
       );
       toast.success(`Verification code sent to ${formData.business_email}`);
       setOtpTimer(60);
@@ -197,11 +498,17 @@ export default function BusinessRegistration() {
       setOtpVerifying(true);
       setOtpError("");
       await verifyOTP(formData.business_email, fullOtp);
-      toast.success("Email verified successfully! Proceeding to Step 2.");
+      toast.success("Email verified successfully!");
       setIsEmailVerified(true);
-      setVerifiedEmail(formData.business_email.trim().toLowerCase());
+      const currentVerified = formData.business_email.trim().toLowerCase();
+      setVerifiedEmail(currentVerified);
       setShowOtpModal(false);
-      setStep(2);
+
+      if (pendingAction === "quick_submit") {
+        await executeRegistration({ useLaunchPlan: true });
+      } else {
+        setStep(2);
+      }
     } catch (err) {
       console.error("OTP verification failed:", err);
       const msg = err.response?.data?.message || "Invalid or expired OTP code.";
@@ -209,6 +516,19 @@ export default function BusinessRegistration() {
       toast.error(msg);
     } finally {
       setOtpVerifying(false);
+    }
+  };
+
+  const handleStep1QuickSubmit = () => {
+    if (!validateStep1()) return;
+
+    if (
+      isEmailVerified &&
+      verifiedEmail === formData.business_email.trim().toLowerCase()
+    ) {
+      executeRegistration({ useLaunchPlan: true });
+    } else {
+      handleInitiateOtp("quick_submit");
     }
   };
 
@@ -221,7 +541,7 @@ export default function BusinessRegistration() {
     ) {
       setStep(2);
     } else {
-      handleInitiateOtp();
+      handleInitiateOtp("next_step");
     }
   };
 
@@ -247,14 +567,18 @@ export default function BusinessRegistration() {
     setOtpError("");
 
     if (cleanVal && index < 5) {
-      const nextInput = document.getElementById(`studio-otp-input-${index + 1}`);
+      const nextInput = document.getElementById(
+        `studio-otp-input-${index + 1}`,
+      );
       if (nextInput) nextInput.focus();
     }
   };
 
   const handleOtpKeyDown = (index, e) => {
     if (e.key === "Backspace" && !otpCode[index] && index > 0) {
-      const prevInput = document.getElementById(`studio-otp-input-${index - 1}`);
+      const prevInput = document.getElementById(
+        `studio-otp-input-${index - 1}`,
+      );
       if (prevInput) prevInput.focus();
     }
   };
@@ -286,11 +610,21 @@ export default function BusinessRegistration() {
           setBusinessCategories(fetchedCats);
         }
 
-        setFormData((prev) => ({
-          ...prev,
-          business_type: fetchedTypes.length > 0 ? fetchedTypes[0]._id : "",
-          business_category: fetchedCats.length > 0 ? fetchedCats[0]._id : "",
-        }));
+        const resolvedCatId = resolveInitialCategory(fetchedCats);
+
+        setFormData((prev) => {
+          const currentCat = prev.business_category;
+          const isValidId = fetchedCats.some((c) => c._id === currentCat);
+          return {
+            ...prev,
+            business_type:
+              fetchedTypes.length > 0
+                ? prev.business_type || fetchedTypes[0]._id
+                : "",
+            business_category: isValidId ? currentCat : resolvedCatId,
+            plan: initialPlanParam || prev.plan,
+          };
+        });
       } catch (err) {
         console.error("Failed to load business metadata:", err);
       } finally {
@@ -299,50 +633,163 @@ export default function BusinessRegistration() {
     };
 
     fetchMetadata();
-  }, []);
+  }, [initialCategoryParam, initialPlanParam]);
 
-  // Fetch Subscription Plans dynamically based on selected Category & Type
+  // Fetch Subscription Plans dynamically
   useEffect(() => {
     const fetchPlans = async () => {
       try {
         setPlansLoading(true);
-        const queryParams = new URLSearchParams();
-        if (formData.business_category)
-          queryParams.append("businessCategory", formData.business_category);
-        // if (formData.business_type)
-        //   queryParams.append("businessType", formData.business_type);
-
-        const res = await baseApi.get(
-          `business-subscriptions/plans?${queryParams.toString()}`,
-        );
+        const res = await baseApi.get("business-subscriptions/plans");
         const data =
           res.data?.plans ||
           res.data?.data ||
           (Array.isArray(res.data) ? res.data : []);
-        setPlans(Array.isArray(data) ? data : []);
         if (Array.isArray(data) && data.length > 0) {
-          const defaultPlan = data.find((p) => p.isPopular) || data[0];
-          setFormData((prev) => ({ ...prev, plan: defaultPlan._id }));
+          setPlans(data);
+        } else {
+          setPlans(getFallbackPlans("ECOMMERCE"));
         }
       } catch (err) {
         console.error("Error fetching subscription plans:", err);
+        setPlans(getFallbackPlans("ECOMMERCE"));
       } finally {
         setPlansLoading(false);
       }
     };
 
-    if (formData.business_category || formData.business_type) {
-      fetchPlans();
-    }
-  }, [formData.business_category, formData.business_type]);
+    fetchPlans();
+  }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validateStep1() || !validateStep2()) return;
-    if (!formData.plan) {
-      toast.error("Please select a subscription plan.");
-      return;
+  // Derive active category scope (ECOMMERCE, SERVICE, BOTH)
+  const activeCategoryScope = getCategoryScope(
+    formData.business_category,
+    businessCategories,
+  );
+
+  // Filter plans strictly by selected category
+  const filteredPlans = plans.filter((plan) => {
+    const pScope = getPlanScope(plan);
+    if (activeCategoryScope === "SERVICE") {
+      return pScope === "SERVICE";
     }
+    if (activeCategoryScope === "BOTH") {
+      return pScope === "BOTH";
+    }
+    return pScope === "ECOMMERCE";
+  });
+
+  // Ensure formData.plan points to a valid plan within filteredPlans
+  useEffect(() => {
+    if (filteredPlans.length > 0) {
+      const isCurrentInFiltered = filteredPlans.some(
+        (p) => p._id === formData.plan,
+      );
+      if (!isCurrentInFiltered) {
+        const defaultPlan =
+          (initialPlanParam &&
+            filteredPlans.find((p) => p._id === initialPlanParam)) ||
+          filteredPlans.find(
+            (p) =>
+              p.isPopular ||
+              p.popular ||
+              p.name?.toLowerCase().includes("growth"),
+          ) ||
+          filteredPlans[1] ||
+          filteredPlans[0];
+        if (defaultPlan) {
+          setFormData((prev) => ({ ...prev, plan: defaultPlan._id }));
+        }
+      }
+    }
+  }, [formData.business_category, activeCategoryScope, plans]);
+
+  // Tab switch in Step 3
+  const handleCategoryTabChange = (targetScope) => {
+    const targetCat = businessCategories.find((c) => {
+      const code = (c.code || "").toUpperCase();
+      const name = (c.name || "").toLowerCase();
+      if (targetScope === "SERVICE") {
+        return code === "SERVICE" || name.includes("service");
+      }
+      if (targetScope === "BOTH") {
+        return (
+          code === "BUSINESS" ||
+          code === "OTHER" ||
+          name.includes("both") ||
+          name.includes("brand") ||
+          name.includes("busi")
+        );
+      }
+      return (
+        code === "ECOMMERCE" ||
+        name.includes("e-com") ||
+        name.includes("market")
+      );
+    });
+
+    if (targetCat) {
+      setFormData((prev) => ({
+        ...prev,
+        business_category: targetCat._id,
+      }));
+    }
+  };
+
+  const uniqueUserName =
+    formData.legal_business_name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") +
+    "_" +
+    Math.floor(Math.random() * 10000);
+  const registerBkonnect = async () => {
+    try {
+      const postData = {
+        displayName: formData.legal_business_name,
+        username: uniqueUserName,
+        email: formData.business_email,
+        password: formData.ownerPassword,
+        source: "ILumaaStudio",
+      };
+      await registerOnBkonnect(postData);
+    } catch (error) {
+      console.error("Error registering on Bkonnect:", error);
+    }
+  };
+  const getDefaultLaunchPlanId = () => {
+    const launchInFiltered = filteredPlans.find(
+      (p) =>
+        p.name?.toLowerCase().includes("launch") ||
+        p.isFree ||
+        Number(p.pricing?.monthly ?? p.price ?? 0) === 0,
+    );
+    if (launchInFiltered) return launchInFiltered._id;
+
+    const launchInAll = plans.find(
+      (p) =>
+        p.name?.toLowerCase().includes("launch") ||
+        p.isFree ||
+        Number(p.pricing?.monthly ?? p.price ?? 0) === 0,
+    );
+    if (launchInAll) return launchInAll._id;
+
+    if (filteredPlans.length > 0) return filteredPlans[0]._id;
+    return "launch";
+  };
+
+  const executeRegistration = async ({
+    useLaunchPlan = false,
+    planId = null,
+  } = {}) => {
+    if (!validateStep1()) return;
+
+    const targetPlanId =
+      planId ||
+      (useLaunchPlan
+        ? getDefaultLaunchPlanId()
+        : formData.plan || getDefaultLaunchPlanId());
 
     try {
       setLoading(true);
@@ -366,10 +813,11 @@ export default function BusinessRegistration() {
         websiteUrl: formData.website_url,
         ownerPassword: formData.ownerPassword,
         ownerName: formData.legal_business_name,
-        plan: formData.plan,
+        plan: targetPlanId,
       };
 
       await registerBusiness(postData);
+      await registerBkonnect(); // Register on Bkonnect after successful business registration
       toast.success("Business registration submitted successfully!");
       setIsSubmitted(true);
     } catch (error) {
@@ -381,6 +829,16 @@ export default function BusinessRegistration() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e) => {
+    if (e) e.preventDefault();
+    if (!validateStep1() || !validateStep2()) return;
+    if (!formData.plan) {
+      toast.error("Please select a subscription plan.");
+      return;
+    }
+    await executeRegistration({ planId: formData.plan });
   };
 
   if (isSubmitted) {
@@ -509,12 +967,6 @@ export default function BusinessRegistration() {
                 Commerce Portal
               </div>
 
-              <p className="mt-4 text-sm leading-6 text-slate-600">
-                Join thousands of leading brands using ILumaa to manage
-                multi-channel commerce, inventory, staff permissions, and vendor
-                payouts in one unified platform.
-              </p>
-
               {/* Feature Cards */}
               <div className="mt-8 space-y-4">
                 <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -582,10 +1034,10 @@ export default function BusinessRegistration() {
               <div className="mb-8 border-b border-slate-100 pb-6">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-3">
                   <span className={step >= 1 ? "text-[#C9956C] font-bold" : ""}>
-                    1. Credentials
+                    1. Account & Category
                   </span>
                   <span className={step >= 2 ? "text-[#C9956C] font-bold" : ""}>
-                    2. Business Scale
+                    2. Business Scale (Optional)
                   </span>
                   <span className={step >= 3 ? "text-[#C9956C] font-bold" : ""}>
                     3. Choose Plan
@@ -603,14 +1055,20 @@ export default function BusinessRegistration() {
                 onSubmit={handleSubmit}
                 className="space-y-6 text-xs font-medium"
               >
-                {/* STEP 1: Profile & Password */}
+                {/* STEP 1: Basic Details, Credentials & Business Category */}
                 {step === 1 && (
                   <div className="space-y-5">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <Building2 size={16} className="text-[#C9956C]" /> Step 1:
-                      Account Credentials & Identity
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <Building2 size={16} className="text-[#C9956C]" /> Step
+                        1: Basic Details & Category
+                      </h3>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Essential Setup
+                      </span>
+                    </div>
 
+                    {/* Field 1: Business Name */}
                     <div>
                       <label className="block text-slate-700 font-semibold mb-1.5">
                         Legal Business Name *
@@ -633,6 +1091,7 @@ export default function BusinessRegistration() {
                       </div>
                     </div>
 
+                    {/* Field 2: Business Email */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-slate-700 font-semibold">
@@ -673,6 +1132,7 @@ export default function BusinessRegistration() {
                       </div>
                     </div>
 
+                    {/* Field 3: Password */}
                     <div>
                       <label className="block text-slate-700 font-semibold mb-1.5">
                         Owner Password *
@@ -703,40 +1163,204 @@ export default function BusinessRegistration() {
                           )}
                         </button>
                       </div>
+                      <PasswordStrengthMeter
+                        password={formData.ownerPassword}
+                      />
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={otpSending}
-                      onClick={handleStep1Proceed}
-                      className="w-full py-3.5 rounded-xl bg-slate-900 font-bold text-white text-sm hover:bg-slate-800 transition cursor-pointer flex items-center justify-center gap-2 shadow-md mt-4 disabled:opacity-50"
-                    >
-                      {otpSending ? (
-                        <>
-                          <Loader2 size={16} className="animate-spin" /> Sending Verification Code...
-                        </>
-                      ) : isEmailVerified &&
-                        verifiedEmail ===
-                          formData.business_email.trim().toLowerCase() ? (
-                        <>
-                          Continue to Business Scale <ArrowRight size={16} />
-                        </>
-                      ) : (
-                        <>
-                          Verify Email & Continue <ArrowRight size={16} />
-                        </>
-                      )}
-                    </button>
+                    {/* Field 4: Mobile No & Field 5: Business Category */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Field 4: Mobile Number */}
+                      <div>
+                        <label className="block text-slate-700 font-semibold mb-1.5">
+                          Mobile Number *
+                        </label>
+                        <div className="relative">
+                          <Phone
+                            size={16}
+                            className="absolute left-3.5 top-3 text-slate-400"
+                          />
+                          <input
+                            type="tel"
+                            name="business_phone"
+                            value={formData.business_phone}
+                            onChange={handleChange}
+                            placeholder="+91 98765 43210"
+                            required
+                            className="w-full rounded-xl border border-slate-300 bg-slate-50/50 pl-10 pr-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-[#C9956C] focus:bg-white outline-none transition"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Field 5: Business Category */}
+                      <div>
+                        <label className="block text-slate-700 font-semibold mb-1.5">
+                          Business Category *
+                        </label>
+                        <select
+                          name="business_category"
+                          value={formData.business_category}
+                          onChange={handleChange}
+                          required
+                          className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 focus:border-[#C9956C] focus:bg-white outline-none transition cursor-pointer"
+                        >
+                          {businessCategories.length > 0 ? (
+                            businessCategories.map((cat) => {
+                              const code = (cat.code || "").toUpperCase();
+                              const name = (cat.name || "").toLowerCase();
+                              let label = cat.name;
+                              if (
+                                code === "ECOMMERCE" ||
+                                name.includes("market") ||
+                                name.includes("e-com")
+                              ) {
+                                label =
+                                  "E-Commerce (Product Marketplace & Online Retail)";
+                              } else if (
+                                code === "SERVICE" ||
+                                name.includes("service")
+                              ) {
+                                label =
+                                  "Services (Service Provider & Appointments)";
+                              } else if (
+                                code === "BUSINESS" ||
+                                code === "OTHER" ||
+                                name.includes("both") ||
+                                name.includes("brand") ||
+                                name.includes("busi")
+                              ) {
+                                label = "Both (E-Commerce Products & Services)";
+                              }
+                              return (
+                                <option key={cat._id} value={cat._id}>
+                                  {label}
+                                </option>
+                              );
+                            })
+                          ) : (
+                            <option value="" disabled>
+                              Loading categories...
+                            </option>
+                          )}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-center text-slate-500 font-medium">
+                      Accept our{" "}
+                      <Link
+                        to="/terms"
+                        className="text-[#2563eb] hover:underline font-semibold"
+                      >
+                        Terms of Service
+                      </Link>{" "}
+                      and{" "}
+                      <Link
+                        to="/privacy"
+                        className="text-[#2563eb] hover:underline font-semibold"
+                      >
+                        Privacy Policy
+                      </Link>
+                    </div>
+                    {/* Step 1 Actions: Quick Submit with Default Launch Plan OR Proceed to Step 2 */}
+                    <div className=" space-y-3">
+                      {/* Option 1: Quick Register & Submit with Default Launch Plan */}
+                      <button
+                        type="button"
+                        disabled={loading || otpSending}
+                        onClick={handleStep1QuickSubmit}
+                        className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 via-[#C9956C] to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition cursor-pointer disabled:opacity-50"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />{" "}
+                            Submitting Registration...
+                          </>
+                        ) : otpSending && pendingAction === "quick_submit" ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />{" "}
+                            Sending Verification Code...
+                          </>
+                        ) : (
+                          <>
+                            <Zap
+                              size={16}
+                              className="text-amber-200 fill-amber-200"
+                            />
+                            Register with Free Launch Plan
+                          </>
+                        )}
+                      </button>
+                      <p className="text-[11px] text-center text-slate-500 font-medium -mt-1">
+                        Instant access with default Launch plan • No credit card
+                        required
+                      </p>
+
+                      {/* Divider */}
+                      <div className="relative flex items-center justify-center my-2">
+                        <div className="border-t border-slate-200 w-full" />
+                        <span className="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          Or
+                        </span>
+                        <div className="border-t border-slate-200 w-full" />
+                      </div>
+
+                      {/* Option 2: Proceed to Step 2 */}
+                      <button
+                        type="button"
+                        disabled={loading || otpSending}
+                        onClick={handleStep1Proceed}
+                        className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer disabled:opacity-50"
+                      >
+                        {otpSending && pendingAction === "next_step" ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />{" "}
+                            Sending Verification Code...
+                          </>
+                        ) : isEmailVerified &&
+                          verifiedEmail ===
+                            formData.business_email.trim().toLowerCase() ? (
+                          <>
+                            Continue to Business Scale (Step 2){" "}
+                            <ArrowRight size={16} />
+                          </>
+                        ) : (
+                          <>
+                            Verify Email & Continue to Step 2{" "}
+                            <ArrowRight size={16} />
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 text-[11px] text-slate-500 text-center">
+                      {" "}
+                      Already have a Business Account?{" "}
+                      <Link
+                        to={import.meta.env.VITE_DASHBOARD_URL}
+                        className="font-semibold text-[#2563eb] hover:underline"
+                      >
+                        {" "}
+                        Login Here{" "}
+                      </Link>{" "}
+                    </div>
                   </div>
                 )}
 
-                {/* STEP 2: Business Category & Contact */}
+                {/* STEP 2: Business Scale & Additional Operations */}
                 {step === 2 && (
                   <div className="space-y-5">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <BriefcaseBusiness size={16} className="text-[#C9956C]" />{" "}
-                      Step 2: Scale & Operations
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <BriefcaseBusiness
+                          size={16}
+                          className="text-[#C9956C]"
+                        />{" "}
+                        Step 2: Additional Business Details
+                      </h3>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Optional Details
+                      </span>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -747,7 +1371,7 @@ export default function BusinessRegistration() {
                           name="business_type"
                           value={formData.business_type}
                           onChange={handleChange}
-                          className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 focus:border-[#C9956C] focus:bg-white outline-none transition"
+                          className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 focus:border-[#C9956C] focus:bg-white outline-none transition cursor-pointer"
                         >
                           {businessTypes.length > 0
                             ? businessTypes.map((bt) => (
@@ -765,39 +1389,13 @@ export default function BusinessRegistration() {
 
                       <div>
                         <label className="block text-slate-700 font-semibold mb-1.5">
-                          Industry Category
-                        </label>
-                        <select
-                          name="business_category"
-                          value={formData.business_category}
-                          onChange={handleChange}
-                          className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 focus:border-[#C9956C] focus:bg-white outline-none transition"
-                        >
-                          {businessCategories.length > 0
-                            ? businessCategories.map((cat) => (
-                                <option key={cat._id} value={cat._id}>
-                                  {cat.name} ({cat.code || "Scope"})
-                                </option>
-                              ))
-                            : BUSINESS_CATEGORIES.map((cat) => (
-                                <option key={cat} value={cat}>
-                                  {cat}
-                                </option>
-                              ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-slate-700 font-semibold mb-1.5">
                           Employee Scale
                         </label>
                         <select
                           name="business_size"
                           value={formData.business_size}
                           onChange={handleChange}
-                          className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 focus:border-[#C9956C] focus:bg-white outline-none transition"
+                          className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-slate-900 focus:border-[#C9956C] focus:bg-white outline-none transition cursor-pointer"
                         >
                           {BUSINESS_SIZES.map((sz) => (
                             <option key={sz} value={sz}>
@@ -805,27 +1403,6 @@ export default function BusinessRegistration() {
                             </option>
                           ))}
                         </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-slate-700 font-semibold mb-1.5">
-                          Contact Phone *
-                        </label>
-                        <div className="relative">
-                          <Phone
-                            size={16}
-                            className="absolute left-3.5 top-3 text-slate-400"
-                          />
-                          <input
-                            type="text"
-                            name="business_phone"
-                            value={formData.business_phone}
-                            onChange={handleChange}
-                            placeholder="+91 98765 43210"
-                            required
-                            className="w-full rounded-xl border border-slate-300 bg-slate-50/50 pl-10 pr-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-[#C9956C] focus:bg-white outline-none transition"
-                          />
-                        </div>
                       </div>
                     </div>
 
@@ -851,7 +1428,7 @@ export default function BusinessRegistration() {
                       </div>
 
                       <div>
-                        <label className="block text-slate-300 font-semibold mb-1.5">
+                        <label className="block text-slate-700 font-semibold mb-1.5">
                           LinkedIn Profile (Optional)
                         </label>
                         <div className="relative">
@@ -871,22 +1448,39 @@ export default function BusinessRegistration() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-2">
+                    <div className="flex flex-col sm:flex-row items-center gap-3 pt-3">
                       <button
                         type="button"
                         onClick={() => setStep(1)}
-                        className="py-3 px-5 rounded-xl border border-slate-300 font-bold text-slate-700 text-sm hover:bg-slate-100 transition cursor-pointer flex items-center gap-1.5"
+                        className="w-full sm:w-auto py-3 px-5 rounded-xl border border-slate-300 font-bold text-slate-700 text-sm hover:bg-slate-100 transition cursor-pointer flex items-center justify-center gap-1.5"
                       >
                         <ArrowLeft size={16} /> Back
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() =>
+                          executeRegistration({ useLaunchPlan: true })
+                        }
+                        className="w-full sm:w-auto flex-1 py-3 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 font-bold text-amber-900 text-sm transition cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        {loading ? (
+                          <Loader2 size={16} className="animate-spin" />
+                        ) : (
+                          <Zap size={15} className="text-[#C9956C]" />
+                        )}
+                        Submit with Free Launch Plan
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
                           if (validateStep2()) setStep(3);
                         }}
-                        className="flex-1 py-3.5 rounded-xl bg-slate-900 font-bold text-white text-sm hover:bg-slate-800 transition cursor-pointer flex items-center justify-center gap-2 shadow-md"
+                        className="w-full sm:w-auto flex-1 py-3 px-4 rounded-xl bg-slate-900 font-bold text-white text-sm hover:bg-slate-800 transition cursor-pointer flex items-center justify-center gap-2 shadow-md"
                       >
-                        Select Platform Plan <ArrowRight size={16} />
+                        Select Platform Plan (Step 3) <ArrowRight size={16} />
                       </button>
                     </div>
                   </div>
@@ -898,92 +1492,36 @@ export default function BusinessRegistration() {
                     {/* =====================================================
         HEADER
     ====================================================== */}
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                          <Sparkles size={17} className="text-[#C9956C]" />
-                          Step 3: Choose Your Plan
-                        </h3>
-
-                        <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                          Select the plan that best fits your business. You can
-                          upgrade or change your plan later.
-                        </p>
-                      </div>
-
-                      {/* Full Pricing Page */}
-                      <a
-                        href={`${import.meta.env.VITE_STUDIO_URL}/business-pricing`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {" "}
-                        <button
-                          type="button"
-                          className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition hover:border-[#C9956C] hover:text-[#C9956C] sm:flex"
-                        >
-                          Compare Plans
-                          <ExternalLink size={13} />
-                        </button>
-                      </a>
-                    </div>
-
-                    {/* Mobile Pricing Link */}
-                    <a
-                      href={`${import.meta.env.VITE_STUDIO_URL}/business-pricing`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {" "}
-                      <button
-                        type="button"
-                        className="flex items-center gap-1.5 text-xs font-bold text-[#C9956C] sm:hidden"
-                      >
-                        Compare all plans
-                        <ExternalLink size={13} />
-                      </button>
-                    </a>
 
                     {/* =====================================================
-        BILLING TOGGLE
-    ====================================================== */}
-                    {!plansLoading && plans.length > 0 && (
-                      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row">
-                        <span className="text-xs font-semibold text-slate-600">
-                          Choose billing cycle
-                        </span>
-
-                        <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+                        BILLING CYCLE TOGGLE
+                    ====================================================== */}
+                    {!plansLoading && filteredPlans.length > 0 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-3 py-1">
+                        <div className="inline-flex items-center rounded-2xl border border-slate-200 bg-slate-100 p-1 shadow-2xs">
                           <button
                             type="button"
                             onClick={() => setBillingCycle("monthly")}
-                            className={`rounded-lg px-5 py-2 text-xs font-bold transition ${
+                            className={`px-5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                               billingCycle === "monthly"
-                                ? "bg-slate-900 text-white shadow-sm"
+                                ? "bg-white text-slate-900 shadow-sm"
                                 : "text-slate-500 hover:text-slate-800"
                             }`}
                           >
-                            Monthly
+                            Monthly Billing
                           </button>
-
                           <button
                             type="button"
                             onClick={() => setBillingCycle("yearly")}
-                            className={`flex items-center gap-2 rounded-lg px-5 py-2 text-xs font-bold transition ${
+                            className={`flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                               billingCycle === "yearly"
                                 ? "bg-[#C9956C] text-white shadow-sm"
                                 : "text-slate-500 hover:text-slate-800"
                             }`}
                           >
-                            Yearly
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[9px] font-black ${
-                                billingCycle === "yearly"
-                                  ? "bg-white/20 text-white"
-                                  : "bg-emerald-50 text-emerald-600"
-                              }`}
-                            >
-                              SAVE
+                            <span>Yearly Billing</span>
+                            <span className="rounded-full bg-emerald-500/20 text-emerald-800 text-[10px] font-black px-2 py-0.5 border border-emerald-400/30">
+                              SAVE 20%
                             </span>
                           </button>
                         </div>
@@ -991,50 +1529,60 @@ export default function BusinessRegistration() {
                     )}
 
                     {/* =====================================================
-        LOADING
-    ====================================================== */}
+                        LOADING STATE
+                    ====================================================== */}
                     {plansLoading ? (
-                      <div className="flex min-h-[300px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
-                        <div className="text-center">
+                      <div className="flex min-h-[320px] items-center justify-center rounded-3xl border border-slate-200 bg-white">
+                        <div className="text-center p-8">
                           <Loader2
-                            size={28}
+                            size={32}
                             className="mx-auto animate-spin text-[#C9956C]"
                           />
-
-                          <p className="mt-3 text-xs font-medium text-slate-500">
-                            Loading available plans...
+                          <p className="mt-3 text-xs font-bold text-slate-600">
+                            Loading subscription plans...
                           </p>
                         </div>
                       </div>
-                    ) : plans.length === 0 ? (
+                    ) : filteredPlans.length === 0 ? (
                       /* ===================================================
-          NO PLANS
-      ==================================================== */
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center">
-                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
-                          <Sparkles size={20} />
+                          EMPTY STATE
+                      ==================================================== */
+                      <div className="rounded-3xl border border-slate-200 bg-slate-50/80 p-8 sm:p-12 text-center">
+                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-[#C9956C]">
+                          <Sparkles size={24} />
                         </div>
-
-                        <h4 className="mt-4 text-sm font-bold text-slate-800">
-                          No active plans available
+                        <h4 className="mt-4 text-base font-extrabold text-slate-900">
+                          No active plans found for this category
                         </h4>
-
                         <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">
-                          You can continue with the default trial plan. Our team
-                          can help you choose a plan after registration.
+                          Try switching to another category tab above to explore
+                          available plans.
                         </p>
+                        <div className="mt-4 flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleCategoryTabChange("ECOMMERCE")}
+                            className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                          >
+                            View E-Commerce Plans
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCategoryTabChange("SERVICE")}
+                            className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                          >
+                            View Service Plans
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       /* ===================================================
-          PRICING CARDS
-      ==================================================== */
-                      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                        {plans.map((plan) => {
+                          FILTERED PRICING CARDS (MOBILE & DESKTOP OPTIMIZED)
+                      ==================================================== */
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
+                        {filteredPlans.map((plan) => {
                           const isSelected = formData.plan === plan._id;
-
-                          /* -----------------------------------------------
-             PRICE
-          ------------------------------------------------ */
+                          const planScope = getPlanScope(plan);
 
                           const monthlyPrice = Number(
                             plan.pricing?.monthly ?? plan.price ?? 0,
@@ -1047,10 +1595,6 @@ export default function BusinessRegistration() {
                               0,
                           );
 
-                          /*
-                           * If backend does not provide yearly pricing,
-                           * calculate it using 20% annual discount.
-                           */
                           const calculatedYearlyPrice =
                             yearlyPrice > 0
                               ? yearlyPrice
@@ -1061,18 +1605,10 @@ export default function BusinessRegistration() {
                               ? calculatedYearlyPrice
                               : monthlyPrice;
 
-                          /* -----------------------------------------------
-             MONTHLY EQUIVALENT FOR YEARLY
-          ------------------------------------------------ */
-
                           const monthlyEquivalent =
                             billingCycle === "yearly"
                               ? Math.round(calculatedYearlyPrice / 12)
                               : monthlyPrice;
-
-                          /* -----------------------------------------------
-             SAVINGS
-          ------------------------------------------------ */
 
                           const yearlySavings =
                             monthlyPrice > 0
@@ -1082,19 +1618,43 @@ export default function BusinessRegistration() {
                                 )
                               : 0;
 
-                          /* -----------------------------------------------
-             POPULAR
-          ------------------------------------------------ */
+                          const compMonthlyPrice = Number(
+                            plan.pricing?.comparisonMonthly ??
+                              plan.pricing?.comparisonPriceMonthly ??
+                              plan.pricing?.comparisonMonthlyPrice ??
+                              0,
+                          );
+
+                          const compYearlyPrice = Number(
+                            plan.pricing?.comparisonYearly ??
+                              plan.pricing?.comparisonPriceYearly ??
+                              plan.pricing?.comparisonYearlyPrice ??
+                              0,
+                          );
+
+                          const currentComparisonPrice =
+                            billingCycle === "yearly"
+                              ? compYearlyPrice
+                              : compMonthlyPrice;
+
+                          const hasComparisonDiscount =
+                            currentComparisonPrice > currentPrice &&
+                            currentComparisonPrice > 0;
+
+                          const comparisonDiscountPercent =
+                            hasComparisonDiscount
+                              ? Math.round(
+                                  ((currentComparisonPrice - currentPrice) /
+                                    currentComparisonPrice) *
+                                    100,
+                                )
+                              : 0;
 
                           const isPopular =
                             plan.isPopular ||
                             plan.is_popular ||
                             plan.popular ||
                             plan.name?.toLowerCase().includes("growth");
-
-                          /* -----------------------------------------------
-             FEATURES
-          ------------------------------------------------ */
 
                           const features =
                             plan.features ||
@@ -1112,62 +1672,84 @@ export default function BusinessRegistration() {
                                   plan: plan._id,
                                 }))
                               }
-                              className={`relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 bg-white transition-all duration-300 ${
+                              className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl sm:rounded-3xl border-2 bg-white transition-all duration-300 ${
                                 isSelected
-                                  ? "border-[#C9956C] shadow-xl shadow-[#C9956C]/10"
+                                  ? "border-[#C9956C] shadow-xl shadow-[#C9956C]/15 ring-2 ring-[#C9956C]/20"
                                   : isPopular
-                                    ? "border-[#DDBA9B] shadow-md"
-                                    : "border-slate-200 shadow-sm hover:-translate-y-1 hover:border-slate-300 hover:shadow-lg"
+                                    ? "border-amber-400/70 shadow-md hover:border-[#C9956C] hover:shadow-xl"
+                                    : "border-slate-200 shadow-2xs hover:border-slate-300 hover:shadow-lg"
                               }`}
                             >
-                              {/* =========================================
-                  POPULAR BADGE
-              ========================================== */}
+                              {/* Popular Badge */}
                               {isPopular && (
                                 <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2">
-                                  <span className="whitespace-nowrap rounded-full bg-[#C9956C] px-4 py-1.5 text-[9px] font-black uppercase tracking-widest text-white shadow-md">
+                                  <span className="whitespace-nowrap rounded-full bg-gradient-to-r from-[#C9956C] to-amber-600 px-3.5 py-1 text-[9px] font-black uppercase tracking-widest text-white shadow-sm">
                                     Most Popular
                                   </span>
                                 </div>
                               )}
 
-                              {/* =========================================
-                  SELECTED BADGE
-              ========================================== */}
+                              {/* Selected Badge */}
                               {isSelected && (
-                                <div className="absolute right-4 top-4">
-                                  <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-bold text-emerald-700">
-                                    <CheckCircle2 size={11} />
+                                <div className="absolute right-3.5 top-3.5 z-10">
+                                  <span className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700 shadow-2xs">
+                                    <CheckCircle2 size={12} />
                                     Selected
                                   </span>
                                 </div>
                               )}
 
-                              <div className="flex flex-1 flex-col p-6">
-                                {/* =======================================
-                    PLAN NAME
-                ======================================== */}
-                                <div className="pt-4">
-                                  <h4 className="text-lg font-extrabold text-slate-900">
-                                    {plan.name}
-                                  </h4>
+                              <div className="flex flex-1 flex-col p-5 sm:p-6">
+                                {/* Header / Title */}
+                                <div className="pt-2">
+                                  <div className="flex items-center justify-between gap-2 pr-16 sm:pr-20">
+                                    <h4 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                                      {plan.name}
+                                    </h4>
+                                    <span
+                                      className={`rounded-md px-2 py-0.5 text-[8px] font-black uppercase tracking-wider ${
+                                        planScope === "SERVICE"
+                                          ? "bg-violet-50 text-violet-700 border border-violet-200"
+                                          : planScope === "ECOMMERCE"
+                                            ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                            : "bg-blue-50 text-blue-700 border border-blue-200"
+                                      }`}
+                                    >
+                                      {planScope === "SERVICE"
+                                        ? "Service Plan"
+                                        : planScope === "ECOMMERCE"
+                                          ? "E-Commerce"
+                                          : "Both (Unified)"}
+                                    </span>
+                                  </div>
 
-                                  <p className="mt-1.5 min-h-[38px] text-xs leading-5 text-slate-500">
+                                  <p className="mt-1.5 min-h-[36px] text-xs leading-relaxed text-slate-500">
                                     {plan.description ||
-                                      `Everything you need to grow with ${plan.name}.`}
+                                      `Everything you need to launch and scale with ${plan.name}.`}
                                   </p>
                                 </div>
 
-                                {/* =======================================
-                    PRICE
-                ======================================== */}
-                                <div className="mt-6">
-                                  <div className="flex items-end gap-1">
-                                    <span className="text-4xl font-black tracking-tight text-slate-900">
+                                {/* Price Container */}
+                                <div className="mt-4 pt-3 border-t border-slate-100">
+                                  {hasComparisonDiscount && (
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <span className="text-sm sm:text-base font-bold text-slate-400 line-through">
+                                        ₹
+                                        {currentComparisonPrice.toLocaleString(
+                                          "en-IN",
+                                        )}
+                                      </span>
+                                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-200">
+                                        {comparisonDiscountPercent}% OFF
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  <div className="flex items-baseline gap-1">
+                                    <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
                                       ₹{currentPrice.toLocaleString("en-IN")}
                                     </span>
-
-                                    <span className="mb-1 text-xs text-slate-400">
+                                    <span className="text-xs text-slate-400 font-bold">
                                       /
                                       {billingCycle === "yearly"
                                         ? "year"
@@ -1175,10 +1757,10 @@ export default function BusinessRegistration() {
                                     </span>
                                   </div>
 
-                                  {/* Yearly equivalent */}
+                                  {/* Yearly equivalent or free label */}
                                   {billingCycle === "yearly" &&
                                     monthlyPrice > 0 && (
-                                      <p className="mt-1 text-[10px] text-slate-400">
+                                      <p className="mt-1 text-[11px] font-medium text-slate-400">
                                         Equivalent to ₹
                                         {monthlyEquivalent.toLocaleString(
                                           "en-IN",
@@ -1187,11 +1769,10 @@ export default function BusinessRegistration() {
                                       </p>
                                     )}
 
-                                  {/* Savings */}
                                   {billingCycle === "yearly" &&
                                     yearlySavings > 0 && (
-                                      <div className="mt-3 inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1">
-                                        <span className="text-[10px] font-bold text-emerald-700">
+                                      <div className="mt-2 inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 border border-emerald-200">
+                                        <span className="text-[10px] font-extrabold text-emerald-700">
                                           Save ₹
                                           {yearlySavings.toLocaleString(
                                             "en-IN",
@@ -1202,46 +1783,184 @@ export default function BusinessRegistration() {
                                     )}
                                 </div>
 
-                                {/* =======================================
-                    FEATURES
-                ======================================== */}
-                                <div className="mt-6 flex-1 border-t border-slate-100 pt-5">
-                                  <div className="mb-4 flex items-center justify-between">
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                      What's included
-                                    </p>
+                                {/* Capacity Limits Box */}
+                                <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 text-left">
+                                  <div className="mb-2.5 flex items-center gap-1.5">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#C9956C]" />
+                                    <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                                      Included Capacity Limits
+                                    </span>
+                                  </div>
 
+                                  <div className="space-y-2">
+                                    {/* E-Commerce limits */}
+                                    {(planScope === "ECOMMERCE" ||
+                                      planScope === "BOTH") && (
+                                      <div className="space-y-1 border-b border-slate-200/60 pb-2">
+                                        <div className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-amber-800">
+                                          <Boxes
+                                            size={11}
+                                            className="text-amber-600"
+                                          />
+                                          <span>E-Commerce Limits</span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-medium text-slate-500">
+                                            Product Catalog
+                                          </span>
+                                          <strong className="font-extrabold text-slate-900">
+                                            {formatLimit(
+                                              plan.limits?.maxProducts,
+                                            )}
+                                          </strong>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-medium text-slate-500">
+                                            Warehouses
+                                          </span>
+                                          <strong className="font-extrabold text-slate-900">
+                                            {formatLimit(
+                                              plan.limits?.maxWarehouses,
+                                              typeof plan.limits
+                                                ?.maxWarehouses === "number"
+                                                ? "Hubs"
+                                                : "",
+                                            )}
+                                          </strong>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Service limits */}
+                                    {(planScope === "SERVICE" ||
+                                      planScope === "BOTH") && (
+                                      <div className="space-y-1 border-b border-slate-200/60 pb-2">
+                                        <div className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-violet-800">
+                                          <CalendarCheck
+                                            size={11}
+                                            className="text-violet-600"
+                                          />
+                                          <span>Service & Booking Limits</span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-medium text-slate-500">
+                                            Active Services
+                                          </span>
+                                          <strong className="font-extrabold text-slate-900">
+                                            {formatLimit(
+                                              plan.limits?.maxServices,
+                                            )}
+                                          </strong>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-medium text-slate-500">
+                                            Monthly Bookings
+                                          </span>
+                                          <strong className="font-extrabold text-slate-900">
+                                            {formatLimit(
+                                              plan.limits?.maxBookings,
+                                            )}
+                                          </strong>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-medium text-slate-500">
+                                            Client Inquiries
+                                          </span>
+                                          <strong className="font-extrabold text-slate-900">
+                                            {formatLimit(
+                                              plan.limits?.maxEnquiries,
+                                            )}
+                                          </strong>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Operational limits */}
+                                    <div className="space-y-1 pt-0.5">
+                                      <div className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-emerald-800">
+                                        <Users
+                                          size={11}
+                                          className="text-emerald-600"
+                                        />
+                                        <span>Team & Operations</span>
+                                      </div>
+                                      <div className="flex items-center justify-between text-xs">
+                                        <span className="font-medium text-slate-500">
+                                          Staff Accounts
+                                        </span>
+                                        <strong className="font-extrabold text-slate-900">
+                                          {formatLimit(
+                                            plan.limits?.maxEmployees,
+                                          )}
+                                        </strong>
+                                      </div>
+                                      <div className="flex items-center justify-between text-xs">
+                                        <span className="font-medium text-slate-500">
+                                          Vendor Stores
+                                        </span>
+                                        <strong className="font-extrabold text-indigo-700">
+                                          {formatLimit(
+                                            plan.limits?.maxVendors,
+                                            typeof plan.limits?.maxVendors ===
+                                              "number"
+                                              ? "Stores"
+                                              : "",
+                                          )}
+                                        </strong>
+                                      </div>
+                                      <div className="flex items-center justify-between text-xs">
+                                        <span className="font-medium text-slate-500">
+                                          Storefront Themes
+                                        </span>
+                                        <strong className="font-extrabold text-indigo-700">
+                                          {formatLimit(
+                                            plan.limits?.maxTemplates,
+                                            typeof plan.limits?.maxTemplates ===
+                                              "number"
+                                              ? "Themes"
+                                              : "",
+                                          )}
+                                        </strong>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Features List */}
+                                <div className="mt-5 flex-1 border-t border-slate-100 pt-4">
+                                  <div className="mb-3 flex items-center justify-between">
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                                      Features Included
+                                    </p>
                                     {features.length > 0 && (
-                                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-500">
-                                        {features.length} FEATURES
+                                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-extrabold text-slate-600">
+                                        {features.length} features
                                       </span>
                                     )}
                                   </div>
 
-                                  <div className="space-y-3">
+                                  <div className="space-y-2.5">
                                     {features.length > 0 ? (
                                       features
-                                        .slice(0, 6)
-                                        .map((feature, index) => {
+                                        .slice(0, 5)
+                                        .map((feature, idx) => {
                                           const featureName =
                                             typeof feature === "string"
                                               ? feature
                                               : feature?.name ||
                                                 feature?.label ||
                                                 feature?.title;
-
                                           return (
                                             <div
-                                              key={index}
-                                              className="flex items-start gap-2.5 text-xs text-slate-600"
+                                              key={idx}
+                                              className="flex items-start gap-2 text-xs text-slate-600 leading-tight"
                                             >
-                                              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                                              <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                                                 <Check
-                                                  size={10}
+                                                  size={9}
                                                   strokeWidth={3}
                                                 />
                                               </span>
-
                                               <span>{featureName}</span>
                                             </div>
                                           );
@@ -1250,82 +1969,63 @@ export default function BusinessRegistration() {
                                       <>
                                         <div className="flex items-center gap-2 text-xs text-slate-600">
                                           <Check
-                                            size={14}
-                                            className="text-emerald-500"
+                                            size={13}
+                                            className="text-emerald-500 shrink-0"
                                           />
-                                          Store management
+                                          <span>Dashboard & Inventory</span>
                                         </div>
-
                                         <div className="flex items-center gap-2 text-xs text-slate-600">
                                           <Check
-                                            size={14}
-                                            className="text-emerald-500"
+                                            size={13}
+                                            className="text-emerald-500 shrink-0"
                                           />
-                                          Product management
+                                          <span>
+                                            Order & Customer Management
+                                          </span>
                                         </div>
-
                                         <div className="flex items-center gap-2 text-xs text-slate-600">
                                           <Check
-                                            size={14}
-                                            className="text-emerald-500"
+                                            size={13}
+                                            className="text-emerald-500 shrink-0"
                                           />
-                                          Order management
-                                        </div>
-
-                                        <div className="flex items-center gap-2 text-xs text-slate-600">
-                                          <Check
-                                            size={14}
-                                            className="text-emerald-500"
-                                          />
-                                          Customer management
+                                          <span>Reporting & Insights</span>
                                         </div>
                                       </>
                                     )}
                                   </div>
 
-                                  {/* More features */}
-                                  {features.length > 6 && (
-                                    <p className="mt-4 text-[10px] font-semibold text-slate-400">
-                                      + {features.length - 6} more features
-                                      included
+                                  {features.length > 5 && (
+                                    <p className="mt-2.5 text-[10px] font-bold text-slate-400">
+                                      + {features.length - 5} more features
                                     </p>
                                   )}
                                 </div>
 
-                                {/* =======================================
-                    FULL DETAILS
-                ======================================== */}
+                                {/* Full Plan Details Link */}
                                 <a
                                   href={`${import.meta.env.VITE_STUDIO_URL}/business-pricing`}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  className="mt-4 flex w-full items-center justify-center gap-1 border-t border-slate-100 pt-3 text-xs font-bold text-[#C9956C] hover:text-[#a8744b] transition"
                                 >
-                                  <button
-                                    type="button"
-                                    className="mt-6 flex w-full items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-xs font-bold text-[#C9956C] transition hover:text-[#b07d54]"
-                                  >
-                                    See full plan details
-                                    <ExternalLink size={13} />
-                                  </button>{" "}
+                                  <span>View detailed breakdown</span>
+                                  <ExternalLink size={12} />
                                 </a>
 
-                                {/* =======================================
-                    SELECT BUTTON
-                ======================================== */}
+                                {/* Select Button */}
                                 <button
                                   type="button"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     setFormData((prev) => ({
                                       ...prev,
                                       plan: plan._id,
                                     }));
                                   }}
-                                  className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-extrabold transition ${
+                                  className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 sm:py-3.5 text-xs font-black transition-all cursor-pointer ${
                                     isSelected
-                                      ? "bg-[#C9956C] text-white shadow-md shadow-[#C9956C]/20"
-                                      : "bg-slate-900 text-white hover:bg-slate-800"
+                                      ? "bg-[#C9956C] text-white shadow-md shadow-[#C9956C]/25"
+                                      : "bg-slate-900 hover:bg-slate-800 text-white shadow-xs"
                                   }`}
                                 >
                                   {isSelected ? (
@@ -1461,8 +2161,10 @@ export default function BusinessRegistration() {
               </h3>
               <p className="text-xs text-slate-500 mt-1.5 leading-relaxed max-w-xs mx-auto">
                 We've sent a 6-digit verification code to{" "}
-                <strong className="text-slate-800">{formData.business_email}</strong>.
-                Enter the code below to confirm and proceed to the next step.
+                <strong className="text-slate-800">
+                  {formData.business_email}
+                </strong>
+                . Enter the code below to confirm and proceed to the next step.
               </p>
             </div>
 
@@ -1499,7 +2201,12 @@ export default function BusinessRegistration() {
             >
               {otpVerifying ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> Verifying Code...
+                  <Loader2 size={16} className="animate-spin" /> Verifying
+                  Code...
+                </>
+              ) : pendingAction === "quick_submit" ? (
+                <>
+                  <CheckCircle2 size={16} /> Verify & Complete Registration
                 </>
               ) : (
                 <>
@@ -1521,13 +2228,16 @@ export default function BusinessRegistration() {
               <div>
                 {otpTimer > 0 ? (
                   <span className="text-slate-400 font-medium">
-                    Resend code in <strong className="text-slate-700">{otpTimer}s</strong>
+                    Resend code in{" "}
+                    <strong className="text-slate-700">{otpTimer}s</strong>
                   </span>
                 ) : (
                   <button
                     type="button"
                     disabled={otpSending}
-                    onClick={handleInitiateOtp}
+                    onClick={() =>
+                      handleInitiateOtp(pendingAction || "next_step")
+                    }
                     className="text-[#C9956C] hover:underline font-bold cursor-pointer"
                   >
                     {otpSending ? "Sending..." : "Resend OTP"}

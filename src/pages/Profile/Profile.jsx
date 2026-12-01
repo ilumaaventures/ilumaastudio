@@ -28,6 +28,10 @@ import {
   Edit3,
   Truck,
   Download,
+  ExternalLink,
+  RotateCcw,
+  XCircle,
+  AlertCircle,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
@@ -163,7 +167,7 @@ export default function Profile() {
         returnModalItem.item._id,
         returnForm.reason,
         returnForm.requestType,
-        returnForm.notes
+        returnForm.notes,
       );
       toast.success(`${returnForm.requestType} request submitted successfully`);
       setReturnModalItem(null);
@@ -260,7 +264,9 @@ export default function Profile() {
       try {
         setLoadingBookings(true);
         const res = await getBookings();
-        const list = Array.isArray(res) ? res : res?.bookings || res?.data || [];
+        const list = Array.isArray(res)
+          ? res
+          : res?.bookings || res?.data || [];
         setCustomerBookings(list);
       } catch (err) {
         console.error("Bookings load error:", err);
@@ -272,7 +278,9 @@ export default function Profile() {
     const loadAddressesData = async () => {
       try {
         const res = await getAddresses();
-        const list = Array.isArray(res) ? res : res?.addresses || res?.data || [];
+        const list = Array.isArray(res)
+          ? res
+          : res?.addresses || res?.data || [];
         if (list.length > 0) setAddresses(list);
       } catch (err) {
         console.error("Addresses load fallback:", err);
@@ -352,9 +360,9 @@ export default function Profile() {
             a._id === editingAddressId
               ? { ...a, ...newAddress }
               : newAddress.isDefault
-              ? { ...a, isDefault: false }
-              : a
-          )
+                ? { ...a, isDefault: false }
+                : a,
+          ),
         );
         toast.success("Address updated successfully!");
       } else {
@@ -396,17 +404,20 @@ export default function Profile() {
     try {
       await apiSetDefaultAddress(id);
       setAddresses((prev) =>
-        prev.map((a) => ({ ...a, isDefault: a._id === id }))
+        prev.map((a) => ({ ...a, isDefault: a._id === id })),
       );
       toast.success("Default address updated!");
     } catch (err) {
       console.error("Set default error:", err);
-      toast.error(err.response?.data?.message || "Failed to update default address");
+      toast.error(
+        err.response?.data?.message || "Failed to update default address",
+      );
     }
   };
 
   const handleDeleteAddress = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this address?")) return;
+    if (!window.confirm("Are you sure you want to delete this address?"))
+      return;
     try {
       await apiDeleteAddress(id);
       setAddresses((prev) => prev.filter((a) => a._id !== id));
@@ -520,7 +531,6 @@ export default function Profile() {
 
           {/* Right Main Content (9 cols) */}
           <main className="lg:col-span-9 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-            
             {/* TAB: PROFILE DETAILS */}
             {activeTab === "profile" && (
               <div className="space-y-6">
@@ -619,14 +629,18 @@ export default function Profile() {
                       Loyalty Points & Platform Rewards
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Earn points on purchases and referrals, share your code, and redeem rewards
+                      Earn points on purchases and referrals, share your code,
+                      and redeem rewards
                     </p>
                   </div>
                   <button
                     onClick={fetchLoyaltyData}
                     className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl transition cursor-pointer"
                   >
-                    <RefreshCw size={16} className={loadingLoyalty ? "animate-spin" : ""} />
+                    <RefreshCw
+                      size={16}
+                      className={loadingLoyalty ? "animate-spin" : ""}
+                    />
                   </button>
                 </div>
 
@@ -638,8 +652,12 @@ export default function Profile() {
                         <Award size={16} /> Total Loyalty Points
                       </div>
                       <div className="text-4xl sm:text-5xl font-black tracking-tight text-white flex items-baseline gap-2">
-                        {(loyaltyAccount?.loyaltyPoint ?? 100).toLocaleString("en-IN")}
-                        <span className="text-sm font-bold text-blue-300">PTS</span>
+                        {(loyaltyAccount?.loyaltyPoint ?? 100).toLocaleString(
+                          "en-IN",
+                        )}
+                        <span className="text-sm font-bold text-blue-300">
+                          PTS
+                        </span>
                       </div>
                     </div>
 
@@ -653,15 +671,23 @@ export default function Profile() {
                           {loyaltyAccount?.referralCode || "..."}
                         </span>
                         <button
-                          onClick={() => handleCopyCode(loyaltyAccount?.referralCode)}
+                          onClick={() =>
+                            handleCopyCode(loyaltyAccount?.referralCode)
+                          }
                           className="bg-white text-[#2563eb] hover:bg-blue-50 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow"
                         >
-                          {copiedCode ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedCode ? (
+                            <Check size={14} />
+                          ) : (
+                            <Copy size={14} />
+                          )}
                           {copiedCode ? "Copied" : "Copy"}
                         </button>
                       </div>
                       <p className="text-[10px] text-blue-100 mt-1.5 font-medium">
-                        Share this code: Both you & your friend get <strong className="text-white">+50 Points</strong> on qualifying purchase!
+                        Share this code: Both you & your friend get{" "}
+                        <strong className="text-white">+50 Points</strong> on
+                        qualifying purchase!
                       </p>
                     </div>
                   </div>
@@ -697,7 +723,10 @@ export default function Profile() {
                                   {reward.rewardType.replace(/_/g, " ")}
                                 </span>
                                 <span className="text-xs font-black text-blue-600 dark:text-blue-400">
-                                  {reward.requiredPoints.toLocaleString("en-IN")} PTS
+                                  {reward.requiredPoints.toLocaleString(
+                                    "en-IN",
+                                  )}{" "}
+                                  PTS
                                 </span>
                               </div>
                               <h4 className="font-extrabold text-slate-900 dark:text-white text-sm">
@@ -711,8 +740,12 @@ export default function Profile() {
                             </div>
 
                             <button
-                              onClick={() => handleRedeemRewardAction(reward._id)}
-                              disabled={!isEligible || redeemingId === reward._id}
+                              onClick={() =>
+                                handleRedeemRewardAction(reward._id)
+                              }
+                              disabled={
+                                !isEligible || redeemingId === reward._id
+                              }
                               className={`w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer ${
                                 isEligible
                                   ? "bg-[#2563eb] hover:bg-[#1d4ed8] text-white shadow-md shadow-blue-500/20"
@@ -751,7 +784,10 @@ export default function Profile() {
                               {red.reward?.name || "Redeemed Reward"}
                             </p>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
-                              Code: <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{red.code}</span>
+                              Code:{" "}
+                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                {red.code}
+                              </span>
                             </p>
                           </div>
                           <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
@@ -775,7 +811,10 @@ export default function Profile() {
                   ) : (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 overflow-hidden">
                       {loyaltyTx.map((tx) => (
-                        <div key={tx._id} className="p-4 flex items-center justify-between text-xs">
+                        <div
+                          key={tx._id}
+                          className="p-4 flex items-center justify-between text-xs"
+                        >
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-2">
                               <span
@@ -783,24 +822,30 @@ export default function Profile() {
                                   tx.source === "WELCOME_BONUS"
                                     ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
                                     : tx.source === "REFERRAL"
-                                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                                    : tx.source === "REWARD_REDEEM"
-                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-                                    : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                                      : tx.source === "REWARD_REDEEM"
+                                        ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
+                                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                                 }`}
                               >
                                 {tx.source.replace(/_/g, " ")}
                               </span>
                               <span className="text-[10px] text-slate-400 font-semibold">
-                                {new Date(tx.createdAt).toLocaleDateString("en-IN")}
+                                {new Date(tx.createdAt).toLocaleDateString(
+                                  "en-IN",
+                                )}
                               </span>
                             </div>
-                            <p className="font-bold text-slate-800 dark:text-slate-200">{tx.description}</p>
+                            <p className="font-bold text-slate-800 dark:text-slate-200">
+                              {tx.description}
+                            </p>
                           </div>
 
                           <span
                             className={`font-black text-sm ${
-                              tx.points > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                              tx.points > 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-red-600 dark:text-red-400"
                             }`}
                           >
                             {tx.points > 0 ? `+${tx.points}` : tx.points} PTS
@@ -819,16 +864,28 @@ export default function Profile() {
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Successful</p>
-                        <p className="text-xl font-black text-slate-900 dark:text-white mt-1">{referralsInfo.successfulCount || 0}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">
+                          Successful
+                        </p>
+                        <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                          {referralsInfo.successfulCount || 0}
+                        </p>
                       </div>
                       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Pending</p>
-                        <p className="text-xl font-black text-slate-900 dark:text-white mt-1">{referralsInfo.pendingCount || 0}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">
+                          Pending
+                        </p>
+                        <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                          {referralsInfo.pendingCount || 0}
+                        </p>
                       </div>
                       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center col-span-2 sm:col-span-1">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">Total Referral Earned</p>
-                        <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">+{referralsInfo.totalEarned || 0} PTS</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">
+                          Total Referral Earned
+                        </p>
+                        <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                          +{referralsInfo.totalEarned || 0} PTS
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -845,7 +902,8 @@ export default function Profile() {
                       My Orders & Track Fulfillment
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      View past orders, track real-time delivery status, or request returns and replacements
+                      View past orders, track real-time delivery status, or
+                      request returns and replacements
                     </p>
                   </div>
                   <Link
@@ -872,47 +930,187 @@ export default function Profile() {
                 ) : (
                   <div className="space-y-5">
                     {customerOrders.map((ord) => {
-                      const isDelivered = (ord.status || "").toLowerCase().includes("delivered");
-                      const isCancelled = (ord.status || "").toLowerCase().includes("cancel");
-                      const canCancel = !isDelivered && !isCancelled;
+                      const orderStatus = ord.status || "Pending";
+                      const orderStatusLower = orderStatus.toLowerCase();
+
+                      // Robust status flags
+                      const isDelivered =
+                        orderStatusLower === "delivered" ||
+                        ord.items?.some(
+                          (it) => (it.status || "").toLowerCase() === "delivered"
+                        );
+
+                      const isShipped =
+                        ["shipped", "in_transit", "picked_up", "out_for_delivery"].includes(
+                          orderStatusLower
+                        ) ||
+                        ord.items?.some((it) =>
+                          [
+                            "shipped",
+                            "in_transit",
+                            "picked_up",
+                            "out_for_delivery",
+                          ].includes((it.status || "").toLowerCase())
+                        );
+
+                      const isCancelled =
+                        orderStatusLower.includes("cancel") ||
+                        (ord.items &&
+                          ord.items.length > 0 &&
+                          ord.items.every((it) =>
+                            (it.status || "").toLowerCase().includes("cancel")
+                          ));
+
+                      const isReturnedOrRefunded =
+                        [
+                          "returned",
+                          "refunded",
+                          "return requested",
+                          "replacement requested",
+                          "replacement approved",
+                        ].includes(orderStatusLower) ||
+                        ord.items?.some((it) =>
+                          [
+                            "returned",
+                            "refunded",
+                            "return requested",
+                            "replacement requested",
+                          ].includes((it.status || "").toLowerCase())
+                        );
+
+                      // Cancellation strictly permitted ONLY before dispatch/delivery/return
+                      const canCancel =
+                        !isDelivered &&
+                        !isShipped &&
+                        !isCancelled &&
+                        !isReturnedOrRefunded &&
+                        ["pending", "processing", "packed"].includes(orderStatusLower);
+
+                      const awbNumber =
+                        ord.awbNumber ||
+                        ord.trackingNumber ||
+                        ord.shippingDetails?.awb;
+                      const courierName =
+                        ord.shippingDetails?.courier ||
+                        ord.courierPartner ||
+                        "Shadowfax Logistics";
+                      const trackingUrl =
+                        ord.trackingUrl ||
+                        ord.shippingDetails?.trackingUrl ||
+                        (awbNumber
+                          ? `https://tracker.shadowfax.in/track?awb=${awbNumber}`
+                          : null);
 
                       return (
                         <div
                           key={ord._id}
-                          className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 space-y-4 shadow-2xs"
+                          className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 space-y-4 shadow-2xs transition hover:shadow-xs"
                         >
                           {/* Order Header Bar */}
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3 gap-2 text-xs">
                             <div>
-                              <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
-                                Order #{ord._id ? ord._id.slice(-8).toUpperCase() : "N/A"}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
+                                  Order #
+                                  {ord._id
+                                    ? ord._id.slice(-8).toUpperCase()
+                                    : "N/A"}
+                                </span>
+                                {ord.orderSource && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 uppercase">
+                                    {ord.orderSource}
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-[11px] text-slate-400 mt-0.5">
-                                Placed on {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString("en-IN") : "N/A"}
+                                Placed on{" "}
+                                {ord.createdAt
+                                  ? new Date(ord.createdAt).toLocaleDateString(
+                                      "en-IN",
+                                      {
+                                        day: "numeric",
+                                        month: "short",
+                                        year: "numeric",
+                                      }
+                                    )
+                                  : "N/A"}
+                                {ord.deliveredAt && isDelivered && (
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold ml-2">
+                                    • Delivered on{" "}
+                                    {new Date(ord.deliveredAt).toLocaleDateString(
+                                      "en-IN",
+                                      { day: "numeric", month: "short" }
+                                    )}
+                                  </span>
+                                )}
                               </p>
                             </div>
 
                             <div className="flex items-center gap-2">
-                              <span
-                                className={`px-3 py-1 rounded-full text-[10px] font-black uppercase border ${
-                                  isDelivered
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : isCancelled
-                                    ? "bg-rose-50 text-rose-700 border-rose-200"
-                                    : "bg-blue-50 text-blue-700 border-blue-200"
-                                }`}
-                              >
-                                ● {ord.status || "Processing"}
-                              </span>
+                              {isDelivered ? (
+                                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 flex items-center gap-1.5 shadow-2xs">
+                                  <CheckCircle size={12} className="text-emerald-600 dark:text-emerald-400" />
+                                  Delivered
+                                </span>
+                              ) : isCancelled ? (
+                                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 flex items-center gap-1.5 shadow-2xs">
+                                  <XCircle size={12} className="text-rose-600 dark:text-rose-400" />
+                                  Cancelled
+                                </span>
+                              ) : isReturnedOrRefunded ? (
+                                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase border bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 flex items-center gap-1.5 shadow-2xs">
+                                  <RotateCcw size={12} className="text-purple-600 dark:text-purple-400" />
+                                  {orderStatus}
+                                </span>
+                              ) : isShipped ? (
+                                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800 flex items-center gap-1.5 shadow-2xs">
+                                  <Truck size={12} className="text-indigo-600 dark:text-indigo-400" />
+                                  {orderStatus}
+                                </span>
+                              ) : (
+                                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs">
+                                  <Clock size={12} className="text-blue-600 dark:text-blue-400" />
+                                  {orderStatus}
+                                </span>
+                              )}
                             </div>
                           </div>
+
+                          {/* Courier & Shipping Tracking Block */}
+                          {awbNumber && (
+                            <div className="flex flex-wrap items-center justify-between bg-slate-50 dark:bg-slate-900/60 rounded-xl px-3.5 py-2.5 border border-slate-200/70 dark:border-slate-700/70 text-xs gap-2">
+                              <div className="flex items-center gap-2">
+                                <Truck size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                                <span className="text-slate-600 dark:text-slate-300">
+                                  Courier: <strong className="text-slate-900 dark:text-white">{courierName}</strong>
+                                </span>
+                                <span className="text-slate-300 dark:text-slate-600">•</span>
+                                <span className="text-slate-600 dark:text-slate-300">
+                                  AWB: <strong className="font-mono text-slate-900 dark:text-white">{awbNumber}</strong>
+                                </span>
+                              </div>
+                              {trackingUrl && (
+                                <a
+                                  href={trackingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#2563eb] hover:text-[#1d4ed8] dark:text-blue-400 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition hover:underline"
+                                >
+                                  Live Courier Tracking <ExternalLink size={11} />
+                                </a>
+                              )}
+                            </div>
+                          )}
 
                           {/* Order Items List */}
                           <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
                             {ord.items?.map((item, idx) => {
-                              const itemStatus = item.status || ord.status || "Pending";
-                              const isItemDelivered = itemStatus === "Delivered" || isDelivered;
-                              const isRequested = item.returnRequest?.isRequested;
+                              const itemStatus =
+                                item.status || ord.status || "Pending";
+                              const isItemDelivered =
+                                itemStatus === "Delivered" || isDelivered;
+                              const isRequested =
+                                item.returnRequest?.isRequested;
 
                               return (
                                 <div
@@ -928,27 +1126,35 @@ export default function Profile() {
                                         "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=200&q=80"
                                       }
                                       alt={item.product?.name || "Product"}
-                                      className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-50"
+                                      className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-50 shrink-0"
                                     />
                                     <div>
                                       <p className="font-bold text-slate-900 dark:text-white">
-                                        {item.product?.name || item.name || "Product"}
+                                        {item.product?.name ||
+                                          item.name ||
+                                          "Product"}
                                       </p>
                                       <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                         <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                          ₹{(item.price || 0).toLocaleString("en-IN")} × {item.quantity || 1}
+                                          ₹
+                                          {(item.price || 0).toLocaleString(
+                                            "en-IN"
+                                          )}{" "}
+                                          × {item.quantity || 1}
                                         </span>
                                         <span className="inline-block text-[9px] font-black uppercase px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-600">
-                                          Product Status: {itemStatus}
+                                          Status: {itemStatus}
                                         </span>
                                         <span
                                           className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded ${
-                                            (item.source || ord.orderSource) === "store"
+                                            (item.source || ord.orderSource) ===
+                                            "store"
                                               ? "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
                                               : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
                                           }`}
                                         >
-                                          {(item.source || ord.orderSource) === "store"
+                                          {(item.source || ord.orderSource) ===
+                                          "store"
                                             ? item.storeName
                                               ? `Store: ${item.storeName}`
                                               : "Added from Store"
@@ -956,19 +1162,27 @@ export default function Profile() {
                                         </span>
                                       </div>
                                       {isRequested && (
-                                        <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                          {item.returnRequest?.requestType || "Return"} Request ({item.returnRequest?.status})
+                                        <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                          {item.returnRequest?.requestType ||
+                                            "Return"}{" "}
+                                          Request ({item.returnRequest?.status})
                                         </span>
                                       )}
                                     </div>
                                   </div>
 
                                   <div className="flex items-center gap-2 self-end sm:self-center">
-                                    {isItemDelivered && !isRequested && (
+                                    {isItemDelivered && !isRequested && !isCancelled && (
                                       <button
-                                        onClick={() => setReturnModalItem({ orderId: ord._id, item })}
-                                        className="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-800 dark:text-white rounded-xl text-[11px] font-bold transition cursor-pointer"
+                                        onClick={() =>
+                                          setReturnModalItem({
+                                            orderId: ord._id,
+                                            item,
+                                          })
+                                        }
+                                        className="px-3.5 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-xl text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 border border-slate-200 dark:border-slate-600"
                                       >
+                                        <RotateCcw size={12} />
                                         Return / Replace
                                       </button>
                                     )}
@@ -978,19 +1192,91 @@ export default function Profile() {
                             })}
                           </div>
 
+                          {/* Dedicated Refund Tracking Information Block */}
+                          {ord.refunds && ord.refunds.length > 0 && (
+                            <div className="bg-emerald-50/70 dark:bg-emerald-950/20 rounded-xl p-3.5 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />
+                                  <span className="text-xs font-black text-emerald-900 dark:text-emerald-200">
+                                    Refund Information
+                                  </span>
+                                </div>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-200/60 dark:bg-emerald-800/50 text-emerald-800 dark:text-emerald-200 uppercase">
+                                  Verified Gateway Record
+                                </span>
+                              </div>
+                              <div className="divide-y divide-emerald-200/40 dark:divide-emerald-800/40">
+                                {ord.refunds.map((rf, rIdx) => (
+                                  <div key={rf._id || rIdx} className="pt-2 text-[11px] grid grid-cols-1 sm:grid-cols-4 gap-2 text-slate-700 dark:text-slate-300">
+                                    <div>
+                                      <span className="text-slate-400 text-[10px] block uppercase font-bold">Refund ID</span>
+                                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{rf.refundNumber || rf._id?.slice(-8)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 text-[10px] block uppercase font-bold">Amount</span>
+                                      <span className="font-black text-emerald-700 dark:text-emerald-300">₹{(rf.amount || 0).toLocaleString("en-IN")}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 text-[10px] block uppercase font-bold">Gateway Ref</span>
+                                      <span className="font-mono text-[10px]">{rf.gatewayRefundId || "Razorpay API"}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 text-[10px] block uppercase font-bold">Status</span>
+                                      <span className={`inline-block font-bold px-2 py-0.5 rounded text-[10px] uppercase ${
+                                        rf.status === "completed" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200" :
+                                        rf.status === "failed" ? "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+                                      }`}>
+                                        {rf.status || "Processed"}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Order Card Footer */}
                           <div className="pt-3 border-t border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                            <div>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase">Total Amount</span>
-                              <p className="text-sm font-black text-slate-900 dark:text-white">
-                                ₹{(ord.totalPrice || ord.total || 0).toLocaleString("en-IN")}
-                              </p>
+                            <div className="flex items-center gap-3">
+                              <div>
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">
+                                  Total Amount
+                                </span>
+                                <p className="text-sm font-black text-slate-900 dark:text-white">
+                                  ₹
+                                  {(
+                                    ord.totalPrice ||
+                                    ord.total ||
+                                    0
+                                  ).toLocaleString("en-IN")}
+                                </p>
+                              </div>
+                              {ord.paymentInfo && (
+                                <div className="border-l border-slate-200 dark:border-slate-700 pl-3">
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase">
+                                    Payment
+                                  </span>
+                                  <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                    {ord.paymentInfo.method || ord.paymentInfo.type || "COD"} •{" "}
+                                    <span
+                                      className={
+                                        ord.paymentInfo.status === "Paid"
+                                          ? "text-emerald-600 dark:text-emerald-400"
+                                          : "text-amber-600 dark:text-amber-400"
+                                      }
+                                    >
+                                      {ord.paymentInfo.status || "Pending"}
+                                    </span>
+                                  </p>
+                                </div>
+                              )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
                               <Link
-                                to={`/order-tracking?orderId=${ord._id}`}
-                                className="px-4 py-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5"
+                                to={`/track-order?orderId=${ord._id}`}
+                                className="px-4 py-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Truck size={14} />
                                 Track Order Status
@@ -1005,13 +1291,35 @@ export default function Profile() {
                                 Invoice
                               </button>
 
+                              {/* Cancellation strictly hidden if delivered, shipped, or returned */}
                               {canCancel && (
                                 <button
                                   onClick={() => setCancelModalOrder(ord)}
-                                  className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                                  className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800 rounded-xl text-xs font-bold transition cursor-pointer"
                                 >
                                   Cancel Order
                                 </button>
+                              )}
+
+                              {isDelivered && (
+                                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                                  <CheckCircle size={12} className="text-emerald-600 dark:text-emerald-400" />
+                                  Delivered
+                                </span>
+                              )}
+
+                              {isShipped && !isDelivered && (
+                                <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                                  <Truck size={12} className="text-indigo-600 dark:text-indigo-400" />
+                                  Dispatched
+                                </span>
+                              )}
+
+                              {isCancelled && (
+                                <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                                  <XCircle size={12} className="text-rose-600 dark:text-rose-400" />
+                                  Cancelled
+                                </span>
                               )}
                             </div>
                           </div>
@@ -1035,7 +1343,8 @@ export default function Profile() {
                 >
                   <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3">
                     <h3 className="font-black text-slate-900 dark:text-white text-base">
-                      Cancel Order #{cancelModalOrder._id?.slice(-8).toUpperCase()}
+                      Cancel Order #
+                      {cancelModalOrder._id?.slice(-8).toUpperCase()}
                     </h3>
                     <button
                       onClick={() => setCancelModalOrder(null)}
@@ -1045,7 +1354,10 @@ export default function Profile() {
                     </button>
                   </div>
 
-                  <form onSubmit={handleCancelOrderSubmit} className="space-y-4 text-xs">
+                  <form
+                    onSubmit={handleCancelOrderSubmit}
+                    className="space-y-4 text-xs"
+                  >
                     <div>
                       <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
                         Select Reason for Cancellation
@@ -1056,10 +1368,18 @@ export default function Profile() {
                         className="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-semibold text-slate-800 dark:text-slate-200"
                       >
                         <option value="Changed my mind">Changed my mind</option>
-                        <option value="Ordered by mistake">Ordered by mistake</option>
-                        <option value="Found a better price elsewhere">Found a better price elsewhere</option>
-                        <option value="Delivery duration is too long">Delivery duration is too long</option>
-                        <option value="Incorrect shipping address">Incorrect shipping address</option>
+                        <option value="Ordered by mistake">
+                          Ordered by mistake
+                        </option>
+                        <option value="Found a better price elsewhere">
+                          Found a better price elsewhere
+                        </option>
+                        <option value="Delivery duration is too long">
+                          Delivery duration is too long
+                        </option>
+                        <option value="Incorrect shipping address">
+                          Incorrect shipping address
+                        </option>
                       </select>
                     </div>
 
@@ -1076,7 +1396,9 @@ export default function Profile() {
                         disabled={submittingCancel}
                         className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow cursor-pointer"
                       >
-                        {submittingCancel ? "Cancelling..." : "Confirm Cancel Order"}
+                        {submittingCancel
+                          ? "Cancelling..."
+                          : "Confirm Cancel Order"}
                       </button>
                     </div>
                   </form>
@@ -1100,7 +1422,9 @@ export default function Profile() {
                         Request Return or Replacement
                       </h3>
                       <p className="text-[11px] text-slate-500">
-                        Product: {returnModalItem.item.product?.name || returnModalItem.item.name}
+                        Product:{" "}
+                        {returnModalItem.item.product?.name ||
+                          returnModalItem.item.name}
                       </p>
                     </div>
                     <button
@@ -1111,7 +1435,10 @@ export default function Profile() {
                     </button>
                   </div>
 
-                  <form onSubmit={handleReturnSubmit} className="space-y-4 text-xs">
+                  <form
+                    onSubmit={handleReturnSubmit}
+                    className="space-y-4 text-xs"
+                  >
                     {/* Select Request Type */}
                     <div>
                       <label className="font-bold text-slate-700 dark:text-slate-300 block mb-2">
@@ -1120,7 +1447,12 @@ export default function Profile() {
                       <div className="grid grid-cols-2 gap-3">
                         <button
                           type="button"
-                          onClick={() => setReturnForm({ ...returnForm, requestType: "Return" })}
+                          onClick={() =>
+                            setReturnForm({
+                              ...returnForm,
+                              requestType: "Return",
+                            })
+                          }
                           className={`p-3 rounded-xl border text-center font-bold transition cursor-pointer ${
                             returnForm.requestType === "Return"
                               ? "bg-blue-50 dark:bg-blue-950 border-[#2563eb] text-[#2563eb]"
@@ -1131,7 +1463,12 @@ export default function Profile() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setReturnForm({ ...returnForm, requestType: "Replacement" })}
+                          onClick={() =>
+                            setReturnForm({
+                              ...returnForm,
+                              requestType: "Replacement",
+                            })
+                          }
                           className={`p-3 rounded-xl border text-center font-bold transition cursor-pointer ${
                             returnForm.requestType === "Replacement"
                               ? "bg-purple-50 dark:bg-purple-950 border-purple-600 text-purple-600"
@@ -1150,14 +1487,29 @@ export default function Profile() {
                       </label>
                       <select
                         value={returnForm.reason}
-                        onChange={(e) => setReturnForm({ ...returnForm, reason: e.target.value })}
+                        onChange={(e) =>
+                          setReturnForm({
+                            ...returnForm,
+                            reason: e.target.value,
+                          })
+                        }
                         className="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-semibold text-slate-800 dark:text-slate-200"
                       >
-                        <option value="Damaged item received">Damaged item received</option>
-                        <option value="Defective / Item not working properly">Defective / Item not working properly</option>
-                        <option value="Wrong size or wrong item delivered">Wrong size or wrong item delivered</option>
-                        <option value="Item missing or incomplete package">Item missing or incomplete package</option>
-                        <option value="Quality not as expected">Quality not as expected</option>
+                        <option value="Damaged item received">
+                          Damaged item received
+                        </option>
+                        <option value="Defective / Item not working properly">
+                          Defective / Item not working properly
+                        </option>
+                        <option value="Wrong size or wrong item delivered">
+                          Wrong size or wrong item delivered
+                        </option>
+                        <option value="Item missing or incomplete package">
+                          Item missing or incomplete package
+                        </option>
+                        <option value="Quality not as expected">
+                          Quality not as expected
+                        </option>
                         <option value="Other reason">Other reason</option>
                       </select>
                     </div>
@@ -1171,7 +1523,12 @@ export default function Profile() {
                         rows="3"
                         placeholder="Provide details about the issue..."
                         value={returnForm.notes}
-                        onChange={(e) => setReturnForm({ ...returnForm, notes: e.target.value })}
+                        onChange={(e) =>
+                          setReturnForm({
+                            ...returnForm,
+                            notes: e.target.value,
+                          })
+                        }
                         className="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-medium text-slate-800 dark:text-slate-200"
                       ></textarea>
                     </div>
@@ -1189,7 +1546,9 @@ export default function Profile() {
                         disabled={submittingReturn}
                         className="px-5 py-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold rounded-xl shadow cursor-pointer"
                       >
-                        {submittingReturn ? "Submitting..." : `Submit ${returnForm.requestType} Request`}
+                        {submittingReturn
+                          ? "Submitting..."
+                          : `Submit ${returnForm.requestType} Request`}
                       </button>
                     </div>
                   </form>
@@ -1206,7 +1565,8 @@ export default function Profile() {
                       My Service Bookings
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Track and manage your upcoming home services & appointments
+                      Track and manage your upcoming home services &
+                      appointments
                     </p>
                   </div>
                   <Link
@@ -1219,12 +1579,16 @@ export default function Profile() {
 
                 {customerBookings.length === 0 ? (
                   <div className="p-8 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl text-center space-y-2">
-                    <Sparkles size={32} className="text-[#2563eb] mx-auto opacity-60" />
+                    <Sparkles
+                      size={32}
+                      className="text-[#2563eb] mx-auto opacity-60"
+                    />
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       No service bookings yet
                     </p>
                     <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                      Explore our top rated home cleaning, AC repair, and beauty services available near you.
+                      Explore our top rated home cleaning, AC repair, and beauty
+                      services available near you.
                     </p>
                     <Link
                       to="/services"
@@ -1251,11 +1615,15 @@ export default function Profile() {
                         <div className="grid grid-cols-2 gap-2 text-slate-600 dark:text-slate-300 text-[11px]">
                           <div className="flex items-center gap-1.5">
                             <Calendar size={13} className="text-slate-400" />
-                            <span>Date: {b.bookingDate || b.date || "Tomorrow"}</span>
+                            <span>
+                              Date: {b.bookingDate || b.date || "Tomorrow"}
+                            </span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <Clock size={13} className="text-slate-400" />
-                            <span>Slot: {b.timeSlot || "10:00 AM - 11:00 AM"}</span>
+                            <span>
+                              Slot: {b.timeSlot || "10:00 AM - 11:00 AM"}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1302,7 +1670,11 @@ export default function Profile() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="p-1.5 bg-white dark:bg-slate-800 rounded-lg text-[#2563eb] border border-slate-200 dark:border-slate-700">
-                            {addr.type === "Work" ? <Briefcase size={14} /> : <Home size={14} />}
+                            {addr.type === "Work" ? (
+                              <Briefcase size={14} />
+                            ) : (
+                              <Home size={14} />
+                            )}
                           </span>
                           <span className="font-black text-slate-900 dark:text-white uppercase tracking-wider text-[10px]">
                             {addr.type || "Home"}
@@ -1325,9 +1697,14 @@ export default function Profile() {
 
                       {/* Address Body */}
                       <div className="space-y-1 text-slate-700 dark:text-slate-300">
-                        <div className="font-bold text-slate-900 dark:text-white">{addr.fullName}</div>
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {addr.fullName}
+                        </div>
                         <div className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                          {addr.street}, {addr.city}, {addr.state} - <span className="font-mono font-bold">{addr.pincode}</span>
+                          {addr.street}, {addr.city}, {addr.state} -{" "}
+                          <span className="font-mono font-bold">
+                            {addr.pincode}
+                          </span>
                         </div>
                         <div className="text-[11px] text-slate-500 font-semibold pt-1">
                           Phone: {addr.phone}
@@ -1394,7 +1771,6 @@ export default function Profile() {
                 </button>
               </div>
             )}
-
           </main>
         </div>
       </div>
@@ -1403,11 +1779,14 @@ export default function Profile() {
       {showAddressModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-lg space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <MapPin size={18} className="text-[#2563eb]" />
-                <span>{editingAddressId ? "Edit Delivery Address" : "Add New Delivery Address"}</span>
+                <span>
+                  {editingAddressId
+                    ? "Edit Delivery Address"
+                    : "Add New Delivery Address"}
+                </span>
               </h3>
               <button
                 onClick={() => {
@@ -1420,7 +1799,10 @@ export default function Profile() {
               </button>
             </div>
 
-            <form onSubmit={handleAddAddressSubmit} className="space-y-4 text-xs">
+            <form
+              onSubmit={handleAddAddressSubmit}
+              className="space-y-4 text-xs"
+            >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 dark:text-slate-300">
@@ -1457,7 +1839,8 @@ export default function Profile() {
 
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 dark:text-slate-300">
-                  Street Address / House No. / Area <span className="text-red-500">*</span>
+                  Street Address / House No. / Area{" "}
+                  <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   required

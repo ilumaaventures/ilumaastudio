@@ -23,6 +23,8 @@ import Shop from "./pages/Shop/Shop";
 import Category from "./pages/Category/Category";
 import ComparePage from "./pages/Compare/ComparePage";
 import CompareFloatingBar from "./Components/comparison/CompareFloatingBar";
+import ExploreNearby from "./pages/ExploreNearby/ExploreNearby";
+import ExploreNearbyDetail from "./pages/ExploreNearby/ExploreNearbyDetail";
 
 // Auth Pages
 import Login from "./pages/Auth/Login";
@@ -64,6 +66,7 @@ import BusinessStoreListing from "./pages/BusinessStore/BusinessStoreListing";
 import ProductListing from "./pages/Product/ProductListing";
 import ServiceListing from "./pages/Services/ServiceListing";
 import HelpCenter from "./pages/Help/HelpCenter";
+import CorporateGifting from "./pages/CorporateGifting/CorporateGifting";
 
 // Order Tracking Page
 import TrackOrder from "./pages/Order/TrackOrder";
@@ -71,6 +74,8 @@ import TrackOrder from "./pages/Order/TrackOrder";
 // Legal, Policies, Shipping & Contact Pages
 import PrivacyPolicy from "./pages/Legal/PrivacyPolicy";
 import TermsOfService from "./pages/Legal/TermsOfService";
+import CookiePolicy from "./pages/Legal/CookiePolicy";
+import AccessibilityPolicy from "./pages/Legal/AccessibilityPolicy";
 import ContactUs from "./pages/Contact/ContactUs";
 import ShippingInfo from "./pages/Shipping/ShippingInfo";
 import RefundReturnPolicy from "./pages/Legal/RefundReturnPolicy";
@@ -202,6 +207,8 @@ function App() {
             <Route path="cart" element={<Cart />} />
             <Route path="wishlist" element={<Wishlist />} />
             <Route path="compare" element={<ComparePage />} />
+            <Route path="explore-nearby" element={<ExploreNearby />} />
+            <Route path="explore-nearby/:id" element={<ExploreNearbyDetail />} />
           </Route>
         ) : (
           /* Marketplace Branch: Root is the Public Marketplace Home */
@@ -212,6 +219,8 @@ function App() {
             <Route path="/products/:id" element={<ProductDetails />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/shop" element={<Shop />} />
+            <Route path="/explore-nearby" element={<ExploreNearby />} />
+            <Route path="/explore-nearby/:id" element={<ExploreNearbyDetail />} />
             <Route path="/cart" element={<Cart />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/services" element={<Services />} />
@@ -231,6 +240,12 @@ function App() {
             <Route path="/terms" element={<TermsOfService />} />
             <Route path="/terms-of-service" element={<TermsOfService />} />
             <Route path="/terms-and-conditions" element={<TermsOfService />} />
+            <Route path="/cookies" element={<CookiePolicy />} />
+            <Route path="/cookie-policy" element={<CookiePolicy />} />
+            <Route path="/cookies-policy" element={<CookiePolicy />} />
+            <Route path="/accessibility" element={<AccessibilityPolicy />} />
+            <Route path="/accessibility-statement" element={<AccessibilityPolicy />} />
+            <Route path="/accessibility-policy" element={<AccessibilityPolicy />} />
             <Route path="/contact" element={<ContactUs />} />
             <Route path="/contact-us" element={<ContactUs />} />
             <Route path="/shipping" element={<ShippingInfo />} />
@@ -249,6 +264,7 @@ function App() {
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
               <Route path="/profile" element={<Profile />} />
+              <Route path="/corporate-gifting" element={<CorporateGifting />} />
               <Route path="/my-bookings" element={<MyBookingsPage />} />
             </Route>
 

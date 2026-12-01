@@ -34,7 +34,7 @@ export default function TopRated() {
         if (isMounted) {
           // Filter to valid real products only (no mock placeholders)
           const validRealProducts = list.filter(
-            (p) => p && p.name && (p._id || p.id)
+            (p) => p && p.name && (p._id || p.id),
           );
 
           // Sort real products by rating descending, or fallback to reviews/price
@@ -120,37 +120,13 @@ export default function TopRated() {
               Top Rated Products
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-1">
-              Real verified merchant products acclaimed for exceptional quality and customer satisfaction.
+              Real verified merchant products acclaimed for exceptional quality
+              and customer satisfaction.
             </p>
           </div>
 
           {/* Navigation Controls */}
           <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-            <button
-              onClick={() => handleScroll("left")}
-              disabled={!canScrollLeft}
-              aria-label="Scroll Left"
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all ${
-                canScrollLeft
-                  ? "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs cursor-pointer active:scale-95"
-                  : "border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
-              }`}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              onClick={() => handleScroll("right")}
-              disabled={!canScrollRight}
-              aria-label="Scroll Right"
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all ${
-                canScrollRight
-                  ? "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs cursor-pointer active:scale-95"
-                  : "border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
-              }`}
-            >
-              <ChevronRight size={18} />
-            </button>
-
             <Link
               to="/products?sort=rating"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50/80 hover:bg-blue-100 border border-blue-100/80 transition-all duration-200 shadow-2xs group shrink-0 ml-1"
@@ -206,51 +182,6 @@ export default function TopRated() {
             </div>
           </div>
         )}
-
-        {/* Bottom Trust & Quality Proof Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200/60 font-sans text-xs">
-          <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-              <Award size={16} />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 block">
-                Strict Quality Audit
-              </span>
-              <span className="text-slate-500 text-[11px]">
-                Verified real seller listings
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-              <ThumbsUp size={16} />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 block">
-                High Customer Ratings
-              </span>
-              <span className="text-slate-500 text-[11px]">
-                Authentic community reviews
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-              <ShieldCheck size={16} />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 block">
-                Buyer Protection
-              </span>
-              <span className="text-slate-500 text-[11px]">
-                Guaranteed safe & transparent orders
-              </span>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );

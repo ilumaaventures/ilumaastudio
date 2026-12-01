@@ -30,6 +30,9 @@ import { addToCart } from "../../redux/reducers/cartReducer";
 import { toggleWishlist } from "../../redux/reducers/wishlistReducer";
 import toast from "react-hot-toast";
 import { useStore } from "./StoreContext";
+import ProductReviewsSection from "../StarlingTales/components/ProductReviewsSection";
+import { ProductDetailSkeleton } from "../StarlingTales/components/StarlingSkeletons";
+import { BulkPurchaseSection } from "../../Components/B2B";
 
 export default function ProductDetails() {
   const { businessName: paramBusinessName, id } = useParams();
@@ -515,6 +518,28 @@ export default function ProductDetails() {
           </div>
         </div>
 
+        {/* Bulk Purchase & RFQ Section */}
+        <BulkPurchaseSection
+          product={product}
+          basePrice={effectivePrice}
+          onAddToCart={({ product: bulkProd, quantity: bulkQuantity }) => {
+            dispatch(
+              addToCart({
+                product: {
+                  ...product,
+                  price: bulkProd.price,
+                  originalPrice: bulkProd.originalPrice,
+                  source: "store",
+                  storeName: businessName || store?.businessName || null,
+                  storeSlug: businessName || null,
+                },
+                quantity: bulkQuantity,
+              })
+            );
+          }}
+          className="mt-6 mb-8"
+        />
+
         {/* Detailed Product Information Tabs */}
         <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
           
@@ -547,6 +572,15 @@ export default function ProductDetails() {
 
           {/* Tab Content Panels */}
           <div className="pt-2">
+            {activeTab === "reviews" && (
+              <ProductReviewsSection
+                productId={product._id || product.id || id}
+                productName={product.name}
+                initialRating={product.rating || 5}
+                initialReviewCount={product.numReviews || 0}
+              />
+            )}
+
             {activeTab === "description" && (
               <div className="space-y-4 text-slate-700 leading-relaxed text-sm">
                 <h3 className="text-base font-black text-slate-900">About this item</h3>

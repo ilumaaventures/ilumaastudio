@@ -30,6 +30,7 @@ import {
   Scale,
   RefreshCw,
   Tag,
+  MapPin,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart } from "../../redux/reducers/cartReducer";
@@ -37,6 +38,7 @@ import { toggleWishlist } from "../../redux/reducers/wishlistReducer";
 import { toggleCompare } from "../../redux/reducers/compareReducer";
 import { getallProducts } from "../../api/productService";
 import { fetchCategories } from "../../api/categoryService";
+import { getSavedDistanceRange, getSavedLocation } from "../../utils/location";
 import ProductCard from "../../Components/ProductCard";
 import toast from "react-hot-toast";
 
@@ -80,6 +82,20 @@ export default function ShopPage() {
     (s) => s.cart?.cartItems || s.cart?.items || [],
   );
 
+  const [distanceRange, setDistanceRange] = useState(getSavedDistanceRange);
+  const [userLocation, setUserLocation] = useState(getSavedLocation);
+
+  useEffect(() => {
+    const handleUpdate = (e) => {
+      if (e?.detail) {
+        if (e.detail.distanceRange) setDistanceRange(e.detail.distanceRange);
+        if (e.detail.location) setUserLocation(e.detail.location);
+      }
+    };
+    window.addEventListener("ilumaa:location_range_changed", handleUpdate);
+    return () => window.removeEventListener("ilumaa:location_range_changed", handleUpdate);
+  }, []);
+
   // ==========================================
   // URL-DRIVEN FILTER STATE
   // ==========================================
@@ -95,12 +111,19 @@ export default function ShopPage() {
   const maxPrice = parseInt(searchParams.get("maxPrice") || "500000", 10);
   const selectedBrands = useMemo(() => {
     const b = searchParams.get("brands");
-    return b ? b.split(",").map((s) => s.trim()).filter(Boolean) : [];
+    return b
+      ? b
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
   }, [searchParams]);
   const selectedRating = parseInt(searchParams.get("rating") || "0", 10);
   const availability = searchParams.get("availability") || "all";
   const sortBy = searchParams.get("sort") || "Popularity";
   const viewMode = searchParams.get("view") || "grid";
+  const businessId =
+    searchParams.get("businessId") || searchParams.get("business") || "";
 
   // Local UI-only inputs for smooth debouncing (typing, dragging slider)
   const [searchInput, setSearchInput] = useState(urlSearch);
@@ -178,10 +201,13 @@ export default function ShopPage() {
       if (merged.view === "grid") {
         delete merged.view;
       }
+      if (businessId) {
+        merged.businessId = businessId;
+      }
 
       setSearchParams(merged, { replace: false });
     },
-    [searchParams, setSearchParams],
+    [searchParams, setSearchParams, businessId],
   );
 
   // Debounce search input changes (350ms)
@@ -211,13 +237,43 @@ export default function ShopPage() {
     let isMounted = true;
     const loadCategories = async () => {
       try {
-        const catRes = await fetchCategories({ businessType: "E-Commerce" });
+        const catRes = await fetchCategories({
+          businessType: "E-Commerce",
+          businessCategory: "ECOMMERCE",
+          all: "true",
+          limit: 100,
+        });
         const list =
           catRes?.categories ||
           catRes?.data ||
           (Array.isArray(catRes) ? catRes : []);
+
+        // Strictly only include ecommerce categories
+        const ecommerceCategories = list.filter((cat) => {
+          const bType = String(cat.businessType || "").toLowerCase();
+          const bCatCode = String(
+            cat.businessCategory?.code || "",
+          ).toUpperCase();
+          const bCatName = String(
+            cat.businessCategory?.name || "",
+          ).toLowerCase();
+          const name = String(cat.name || "").toLowerCase();
+
+          if (
+            bType.includes("service") ||
+            bCatCode.includes("SERVICE") ||
+            bCatName.includes("service") ||
+            bType.includes("business") ||
+            bCatCode.includes("BUSINESS") ||
+            name.endsWith(" services")
+          ) {
+            return false;
+          }
+          return true;
+        });
+
         if (isMounted) {
-          setApiCategories(list);
+          setApiCategories(ecommerceCategories);
         }
       } catch (err) {
         console.warn("Could not load categories for sidebar:", err);
@@ -246,6 +302,11 @@ export default function ShopPage() {
           limit: itemsPerPage,
           productType: "E-Commerce",
         };
+
+        if (businessId) {
+          queryParams.businessId = businessId;
+          queryParams.business = businessId;
+        }
 
         if (urlSearch.trim()) {
           queryParams.search = urlSearch.trim();
@@ -286,9 +347,22 @@ export default function ShopPage() {
 
         if (!isMounted) return;
 
-        const prodList = res?.products || res?.data || (Array.isArray(res) ? res : []);
-        const total = typeof res?.total === "number" ? res.total : prodList.length;
-        const pages = typeof res?.pages === "number" ? res.pages : Math.ceil(total / itemsPerPage) || 1;
+        let prodList =
+          res?.products || res?.data || (Array.isArray(res) ? res : []);
+
+        if (businessId) {
+          prodList = prodList.filter((p) => {
+            const pBizId = p.business?._id || p.business;
+            return !pBizId || String(pBizId) === String(businessId);
+          });
+        }
+
+        const total =
+          typeof res?.total === "number" ? res.total : prodList.length;
+        const pages =
+          typeof res?.pages === "number"
+            ? res.pages
+            : Math.ceil(total / itemsPerPage) || 1;
 
         setProducts(prodList);
         setTotalProducts(total);
@@ -334,6 +408,7 @@ export default function ShopPage() {
     selectedRating,
     availability,
     sortBy,
+    businessId,
   ]);
 
   // Format backend products into uniform list for cards
@@ -441,7 +516,9 @@ export default function ShopPage() {
     setSearchInput("");
     setSliderMaxPrice(500000);
     setBrandSearch("");
-    setSearchParams({}, { replace: false });
+    const next = {};
+    if (businessId) next.businessId = businessId;
+    setSearchParams(next, { replace: false });
   };
 
   const handleCategorySelect = (catName) => {
@@ -578,7 +655,7 @@ export default function ShopPage() {
             placeholder="Keywords, title, SKU..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-medium text-xs transition"
+            className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium text-xs transition"
           />
         </div>
       </div>
@@ -592,7 +669,7 @@ export default function ShopPage() {
           {selectedCategory !== "All Categories" && (
             <button
               onClick={() => handleCategorySelect("All Categories")}
-              className="text-[10px] font-bold text-indigo-600 hover:underline"
+              className="text-[10px] font-bold text-blue-600 hover:underline"
             >
               Reset
             </button>
@@ -611,13 +688,13 @@ export default function ShopPage() {
                 onClick={() => handleCategorySelect(cat.name)}
                 className={`w-full flex items-center justify-between text-left transition-colors py-1.5 px-2.5 rounded-lg cursor-pointer text-xs ${
                   isSelected
-                    ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200/60 dark:border-indigo-800/60"
+                    ? "bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold border border-blue-200/60 dark:border-blue-800/60"
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white font-medium"
                 }`}
               >
                 <span className="truncate">{cat.name}</span>
                 {isSelected && (
-                  <Check size={12} className="text-indigo-600 shrink-0" />
+                  <Check size={12} className="text-blue-600 shrink-0" />
                 )}
               </button>
             );
@@ -626,9 +703,11 @@ export default function ShopPage() {
         {categoryListCombined.length > 8 && !mobileFilterOpen && (
           <button
             onClick={() => setShowMoreCategories(!showMoreCategories)}
-            className="font-bold text-indigo-600 hover:underline text-[11px] pt-1 block cursor-pointer"
+            className="font-bold text-blue-600 hover:underline text-[11px] pt-1 block cursor-pointer"
           >
-            {showMoreCategories ? "- View Less" : `+ View More (${categoryListCombined.length - 8})`}
+            {showMoreCategories
+              ? "- View Less"
+              : `+ View More (${categoryListCombined.length - 8})`}
           </button>
         )}
       </div>
@@ -645,7 +724,7 @@ export default function ShopPage() {
                 setSliderMaxPrice(500000);
                 updateFilters({ maxPrice: 500000 }, true);
               }}
-              className="text-[10px] font-bold text-indigo-600 hover:underline"
+              className="text-[10px] font-bold text-blue-600 hover:underline"
             >
               Reset
             </button>
@@ -659,7 +738,7 @@ export default function ShopPage() {
             step={500}
             value={sliderMaxPrice}
             onChange={(e) => setSliderMaxPrice(Number(e.target.value))}
-            className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+            className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-600"
           />
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -689,7 +768,7 @@ export default function ShopPage() {
               onClick={() => updateFilters({ availability: item.id }, true)}
               className={`py-1.5 rounded-lg text-center font-bold text-[11px] transition cursor-pointer ${
                 availability === item.id
-                  ? "bg-white dark:bg-slate-900 text-indigo-600 shadow-2xs"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-2xs"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
@@ -709,7 +788,7 @@ export default function ShopPage() {
             {selectedBrands.length > 0 && (
               <button
                 onClick={() => updateFilters({ brands: "" }, true)}
-                className="text-[10px] font-bold text-indigo-600 hover:underline"
+                className="text-[10px] font-bold text-blue-600 hover:underline"
               >
                 Reset
               </button>
@@ -745,7 +824,7 @@ export default function ShopPage() {
                     type="checkbox"
                     checked={selectedBrands.includes(brand)}
                     onChange={() => handleBrandToggle(brand)}
-                    className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer accent-indigo-600"
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-0 cursor-pointer accent-blue-600"
                   />
                   <span className="font-semibold text-xs">{brand}</span>
                 </div>
@@ -755,9 +834,11 @@ export default function ShopPage() {
           {filteredBrandList.length > 6 && !mobileFilterOpen && (
             <button
               onClick={() => setShowMoreBrands(!showMoreBrands)}
-              className="font-bold text-indigo-600 hover:underline text-[11px] block cursor-pointer"
+              className="font-bold text-blue-600 hover:underline text-[11px] block cursor-pointer"
             >
-              {showMoreBrands ? "- View Less" : `+ View More (${filteredBrandList.length - 6})`}
+              {showMoreBrands
+                ? "- View Less"
+                : `+ View More (${filteredBrandList.length - 6})`}
             </button>
           )}
         </div>
@@ -772,7 +853,7 @@ export default function ShopPage() {
           {selectedRating > 0 && (
             <button
               onClick={() => updateFilters({ rating: 0 }, true)}
-              className="text-[10px] font-bold text-indigo-600 hover:underline"
+              className="text-[10px] font-bold text-blue-600 hover:underline"
             >
               Reset
             </button>
@@ -789,14 +870,11 @@ export default function ShopPage() {
               <button
                 key={item.rating}
                 onClick={() =>
-                  updateFilters(
-                    { rating: isSelected ? 0 : item.rating },
-                    true,
-                  )
+                  updateFilters({ rating: isSelected ? 0 : item.rating }, true)
                 }
                 className={`w-full flex items-center justify-between text-left py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer ${
                   isSelected
-                    ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200/60"
+                    ? "bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold border border-blue-200/60"
                     : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400"
                 }`}
               >
@@ -820,7 +898,7 @@ export default function ShopPage() {
                   </span>
                 </div>
                 {isSelected && (
-                  <Check size={12} className="text-indigo-600 shrink-0" />
+                  <Check size={12} className="text-blue-600 shrink-0" />
                 )}
               </button>
             );
@@ -836,41 +914,28 @@ export default function ShopPage() {
       className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-200 transition-colors pb-16"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        {/* Breadcrumbs & Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              <Link to="/" className="hover:text-indigo-600 transition-colors">
-                Home
-              </Link>
-              <ChevronRight size={12} />
-              <Link
-                to="/shop"
-                className="hover:text-indigo-600 transition-colors"
-              >
-                Shop Catalog
-              </Link>
-              {selectedCategory !== "All Categories" && (
-                <>
-                  <ChevronRight size={12} />
-                  <span className="text-slate-900 dark:text-white font-bold">
-                    {selectedCategory}
-                  </span>
-                </>
-              )}
+        {/* Business Context Filter Banner */}
+        {businessId && (
+          <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 p-3.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-2xs">
+            <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200">
+              <Package size={16} className="text-blue-600 shrink-0" />
+              <span className="font-semibold">
+                Showing products exclusively for this merchant.
+              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              {selectedCategory === "All Categories"
-                ? "Browse Products"
-                : selectedCategory}
-            </h1>
+            <button
+              onClick={() => {
+                const next = { ...Object.fromEntries(searchParams.entries()) };
+                delete next.businessId;
+                delete next.business;
+                setSearchParams(next);
+              }}
+              className="font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+            >
+              View All Products
+            </button>
           </div>
-
-          <div className="text-xs font-bold text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-2 rounded-xl self-start sm:self-auto shadow-2xs">
-            Total Results:{" "}
-            <span className="text-indigo-600 font-extrabold">{totalProducts}</span>
-          </div>
-        </div>
+        )}
 
         {/* Top Controls Toolbar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-4 shadow-xs">
@@ -878,12 +943,12 @@ export default function ShopPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileFilterOpen(true)}
-              className="lg:hidden flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer"
+              className="lg:hidden flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer"
             >
               <SlidersHorizontal size={14} />
               <span>Filters</span>
               {activeFiltersCount > 0 && (
-                <span className="bg-white text-indigo-600 w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black">
+                <span className="bg-white text-blue-600 w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black">
                   {activeFiltersCount}
                 </span>
               )}
@@ -892,16 +957,19 @@ export default function ShopPage() {
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:flex items-center gap-1.5">
               <span>Showing</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
-                {totalProducts > 0
-                  ? (currentPage - 1) * itemsPerPage + 1
-                  : 0}
-                –{Math.min(currentPage * itemsPerPage, totalProducts)}
+                {totalProducts > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}–
+                {Math.min(currentPage * itemsPerPage, totalProducts)}
               </span>
               <span>of</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
                 {totalProducts}
               </span>
               <span>products</span>
+              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563eb] bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-100 dark:border-blue-900/50">
+                <MapPin size={11} />
+                <span>Radius: {distanceRange} km ({userLocation?.city || "Local"})</span>
+              </div>
             </div>
           </div>
 
@@ -915,7 +983,7 @@ export default function ShopPage() {
               <select
                 value={sortBy}
                 onChange={(e) => updateFilters({ sort: e.target.value }, true)}
-                className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none cursor-pointer focus:ring-1 focus:ring-indigo-500"
+                className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none cursor-pointer focus:ring-1 focus:ring-blue-500"
               >
                 <option value="Popularity">Popularity</option>
                 <option value="Price: Low to High">Price: Low to High</option>
@@ -948,7 +1016,7 @@ export default function ShopPage() {
                 onClick={() => updateFilters({ view: "grid" }, false)}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   viewMode === "grid"
-                    ? "bg-indigo-600 text-white shadow-2xs"
+                    ? "bg-blue-600 text-white shadow-2xs"
                     : "text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 }`}
                 title="Grid View"
@@ -959,7 +1027,7 @@ export default function ShopPage() {
                 onClick={() => updateFilters({ view: "list" }, false)}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   viewMode === "list"
-                    ? "bg-indigo-600 text-white shadow-2xs"
+                    ? "bg-blue-600 text-white shadow-2xs"
                     : "text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 }`}
                 title="List View"
@@ -972,8 +1040,8 @@ export default function ShopPage() {
 
         {/* Active Filters Chips Bar */}
         {activeFiltersCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2 bg-indigo-50/50 dark:bg-slate-900/50 border border-indigo-100 dark:border-slate-800 p-3 rounded-xl text-xs">
-            <span className="text-indigo-900 dark:text-indigo-300 font-bold flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-2 bg-blue-50/50 dark:bg-slate-900/50 border border-blue-100 dark:border-slate-800 p-3 rounded-xl text-xs">
+            <span className="text-blue-900 dark:text-blue-300 font-bold flex items-center gap-1">
               <Tag size={12} /> Active Filters:
             </span>
 
@@ -991,7 +1059,8 @@ export default function ShopPage() {
 
             {selectedCategory !== "All Categories" && (
               <span className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-300 font-medium">
-                Category: <strong className="font-bold">{selectedCategory}</strong>
+                Category:{" "}
+                <strong className="font-bold">{selectedCategory}</strong>
                 <button
                   onClick={() => handleCategorySelect("All Categories")}
                   className="hover:text-red-500"
@@ -1003,7 +1072,10 @@ export default function ShopPage() {
 
             {maxPrice < 500000 && (
               <span className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-300 font-medium">
-                Price ≤ <strong className="font-bold">₹{maxPrice.toLocaleString()}</strong>
+                Price ≤{" "}
+                <strong className="font-bold">
+                  ₹{maxPrice.toLocaleString()}
+                </strong>
                 <button
                   onClick={() => {
                     setSliderMaxPrice(500000);
@@ -1033,7 +1105,8 @@ export default function ShopPage() {
 
             {selectedRating > 0 && (
               <span className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-300 font-medium">
-                Rating: <strong className="font-bold">{selectedRating}★+</strong>
+                Rating:{" "}
+                <strong className="font-bold">{selectedRating}★+</strong>
                 <button
                   onClick={() => updateFilters({ rating: 0 }, true)}
                   className="hover:text-red-500"
@@ -1045,7 +1118,10 @@ export default function ShopPage() {
 
             {availability !== "all" && (
               <span className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-300 font-medium">
-                Status: <strong className="font-bold">{availability === "inStock" ? "In Stock" : "Out of Stock"}</strong>
+                Status:{" "}
+                <strong className="font-bold">
+                  {availability === "inStock" ? "In Stock" : "Out of Stock"}
+                </strong>
                 <button
                   onClick={() => updateFilters({ availability: "all" }, true)}
                   className="hover:text-red-500"
@@ -1070,7 +1146,7 @@ export default function ShopPage() {
           <aside className="hidden lg:block lg:col-span-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-6 shadow-xs sticky top-24">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5">
               <div className="flex items-center gap-2">
-                <Filter size={16} className="text-indigo-600" />
+                <Filter size={16} className="text-blue-600" />
                 <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
                   Filters
                 </h2>
@@ -1078,7 +1154,7 @@ export default function ShopPage() {
               {activeFiltersCount > 0 && (
                 <button
                   onClick={handleClearFilters}
-                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
+                  className="text-xs font-bold text-blue-600 hover:text-blue-800 transition cursor-pointer"
                 >
                   Clear All
                 </button>
@@ -1106,27 +1182,30 @@ export default function ShopPage() {
             {/* Loading Skeleton */}
             {loading ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                {Array.from({ length: itemsPerPage > 12 ? 12 : itemsPerPage }).map((_, i) => (
+                {Array.from({
+                  length: itemsPerPage > 12 ? 12 : itemsPerPage,
+                }).map((_, i) => (
                   <ProductSkeletonCard key={i} />
                 ))}
               </div>
             ) : formattedProducts.length === 0 ? (
               /* Empty State */
               <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-12 text-center space-y-3 shadow-xs">
-                <div className="w-14 h-14 bg-indigo-50 dark:bg-slate-800 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto">
+                <div className="w-14 h-14 bg-blue-50 dark:bg-slate-800 text-blue-600 rounded-2xl flex items-center justify-center mx-auto">
                   <Package size={28} />
                 </div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
                   No Products Found
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                  We couldn't find any products matching your current filters. Try
-                  loosening your criteria or searching for different keywords.
+                  We couldn't find any products matching your current filters.
+                  Try loosening your criteria or searching for different
+                  keywords.
                 </p>
                 {activeFiltersCount > 0 && (
                   <button
                     onClick={handleClearFilters}
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition cursor-pointer mt-2"
+                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition cursor-pointer mt-2"
                   >
                     Clear All Filters ({activeFiltersCount})
                   </button>
@@ -1164,7 +1243,7 @@ export default function ShopPage() {
                         </div>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                               {prod.brand}
                             </span>
                             {prod.discount && (
@@ -1196,11 +1275,12 @@ export default function ShopPage() {
                           <span className="text-lg font-black text-slate-900 dark:text-white">
                             ₹{prod.price.toLocaleString()}
                           </span>
-                          {prod.originalPrice && prod.originalPrice > prod.price && (
-                            <span className="text-xs text-slate-400 line-through">
-                              ₹{prod.originalPrice.toLocaleString()}
-                            </span>
-                          )}
+                          {prod.originalPrice &&
+                            prod.originalPrice > prod.price && (
+                              <span className="text-xs text-slate-400 line-through">
+                                ₹{prod.originalPrice.toLocaleString()}
+                              </span>
+                            )}
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -1224,11 +1304,15 @@ export default function ShopPage() {
                                 }),
                               );
                             }}
-                            title={isCompared ? "Remove from compare" : "Add to compare"}
+                            title={
+                              isCompared
+                                ? "Remove from compare"
+                                : "Add to compare"
+                            }
                             className={`p-2 border rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                               isCompared
-                                ? "bg-indigo-50 border-indigo-600 text-indigo-600"
-                                : "border-slate-200 dark:border-slate-700 text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
+                                ? "bg-blue-50 border-blue-600 text-blue-600"
+                                : "border-slate-200 dark:border-slate-700 text-slate-500 hover:border-blue-300 hover:text-blue-600"
                             }`}
                           >
                             <Scale size={14} />
@@ -1239,13 +1323,15 @@ export default function ShopPage() {
                           >
                             <Heart
                               size={15}
-                              className={isWished ? "fill-red-500 text-red-500" : ""}
+                              className={
+                                isWished ? "fill-red-500 text-red-500" : ""
+                              }
                             />
                           </button>
                           {prod.inStock ? (
                             <button
                               onClick={(e) => handleAddToCart(prod, e)}
-                              className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <ShoppingCart size={14} />
                               <span>Add to Cart</span>
@@ -1271,8 +1357,15 @@ export default function ShopPage() {
               <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
                 {/* Pagination Status Info */}
                 <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Page <strong className="text-slate-900 dark:text-white font-bold">{currentPage}</strong> of{" "}
-                  <strong className="text-slate-900 dark:text-white font-bold">{totalPages}</strong> ({totalProducts} items)
+                  Page{" "}
+                  <strong className="text-slate-900 dark:text-white font-bold">
+                    {currentPage}
+                  </strong>{" "}
+                  of{" "}
+                  <strong className="text-slate-900 dark:text-white font-bold">
+                    {totalPages}
+                  </strong>{" "}
+                  ({totalProducts} items)
                 </div>
 
                 {/* Number Buttons Group */}
@@ -1316,7 +1409,7 @@ export default function ShopPage() {
                         onClick={() => handlePageChange(p)}
                         className={`w-8 h-8 rounded-xl text-xs font-black transition-all cursor-pointer ${
                           isCurrent
-                            ? "bg-indigo-600 text-white shadow-xs"
+                            ? "bg-blue-600 text-white shadow-xs"
                             : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700"
                         }`}
                       >
@@ -1351,7 +1444,7 @@ export default function ShopPage() {
                   onClick={scrollToTop}
                   className="hidden md:flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-50 transition cursor-pointer"
                 >
-                  <ArrowUp size={13} className="text-indigo-600" />
+                  <ArrowUp size={13} className="text-blue-600" />
                   <span>Top</span>
                 </button>
               </div>
@@ -1362,7 +1455,7 @@ export default function ShopPage() {
         {/* Feature Trust Ribbon */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-10 mt-10 border-t border-slate-200/80 dark:border-slate-800 text-xs">
           <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-            <Truck size={22} className="text-indigo-600 shrink-0" />
+            <Truck size={22} className="text-blue-600 shrink-0" />
             <div>
               <div className="font-bold text-slate-900 dark:text-white">
                 Fast Delivery
@@ -1374,7 +1467,7 @@ export default function ShopPage() {
           </div>
 
           <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-            <ShieldCheck size={22} className="text-indigo-600 shrink-0" />
+            <ShieldCheck size={22} className="text-blue-600 shrink-0" />
             <div>
               <div className="font-bold text-slate-900 dark:text-white">
                 Buyer Protection
@@ -1386,7 +1479,7 @@ export default function ShopPage() {
           </div>
 
           <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-            <RotateCcw size={22} className="text-indigo-600 shrink-0" />
+            <RotateCcw size={22} className="text-blue-600 shrink-0" />
             <div>
               <div className="font-bold text-slate-900 dark:text-white">
                 Easy Returns
@@ -1398,7 +1491,7 @@ export default function ShopPage() {
           </div>
 
           <div className="flex items-center gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-            <Headphones size={22} className="text-indigo-600 shrink-0" />
+            <Headphones size={22} className="text-blue-600 shrink-0" />
             <div>
               <div className="font-bold text-slate-900 dark:text-white">
                 Customer Support
@@ -1422,7 +1515,7 @@ export default function ShopPage() {
           <div className="relative ml-auto w-full max-w-xs bg-white dark:bg-slate-900 h-full flex flex-col justify-between shadow-2xl z-10 p-5 space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal size={18} className="text-indigo-600" />
+                <SlidersHorizontal size={18} className="text-blue-600" />
                 <h2 className="text-sm font-black text-slate-900 dark:text-white">
                   Filter Catalog
                 </h2>
@@ -1448,7 +1541,7 @@ export default function ShopPage() {
               </button>
               <button
                 onClick={() => setMobileFilterOpen(false)}
-                className="w-2/3 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md"
+                className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md"
               >
                 Apply ({totalProducts})
               </button>

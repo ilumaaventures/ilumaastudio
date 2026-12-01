@@ -26,6 +26,7 @@ import {
   Check,
   Package,
   Layers,
+  Camera,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -83,15 +84,6 @@ export default function Services() {
   const [currentPage, setCurrentPage] = useState(1);
   const [showMoreCategories, setShowMoreCategories] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-
-  // Sync URL search params
-  useEffect(() => {
-    const cat = searchParams.get("category");
-    if (cat) setSelectedCategory(cat);
-    const search = searchParams.get("search");
-    if (search) setSearchQuery(search);
-  }, [searchParams]);
-
   // Sync state back to URL
   const updateUrlParams = (newCat, newSearch) => {
     const params = new URLSearchParams();
@@ -136,13 +128,74 @@ export default function Services() {
     loadCategories();
   }, []);
 
+  // Lookup map: ID -> Category Name, and Name -> Category Name
+  const categoryIdToName = useMemo(() => {
+    const map = new Map();
+    categories.forEach((c) => {
+      if (c._id) map.set(String(c._id).toLowerCase(), c.name);
+      if (c.name) map.set(c.name.toLowerCase(), c.name);
+      if (c.slug) map.set(c.slug.toLowerCase(), c.name);
+    });
+    return map;
+  }, [categories]);
+
+  // Sync URL search params
+  useEffect(() => {
+    const cat = searchParams.get("category");
+    if (cat) {
+      const mapped = categoryIdToName.get(cat.toLowerCase());
+      setSelectedCategory(mapped || cat);
+    }
+    const search = searchParams.get("search");
+    if (search !== null) setSearchQuery(search);
+  }, [searchParams, categoryIdToName]);
+
+  // Helper to resolve all human-readable category names for a service
+  const getServiceCategoryNames = useCallback(
+    (s) => {
+      const names = [];
+      const checkAndAdd = (val) => {
+        if (!val) return;
+        if (typeof val === "string") {
+          const mapped = categoryIdToName.get(val.toLowerCase());
+          if (mapped) names.push(mapped);
+          else names.push(val);
+        } else if (typeof val === "object") {
+          if (val.name) names.push(val.name);
+          else if (val.title) names.push(val.title);
+          else if (val._id) {
+            const mapped = categoryIdToName.get(String(val._id).toLowerCase());
+            if (mapped) names.push(mapped);
+          }
+        }
+      };
+
+      checkAndAdd(s.category);
+      if (Array.isArray(s.categories)) {
+        s.categories.forEach(checkAndAdd);
+      }
+      return Array.from(new Set(names.filter(Boolean)));
+    },
+    [categoryIdToName],
+  );
+
   // Fetch Services from API
   const fetchServices = useCallback(async () => {
     try {
       setServicesLoading(true);
-      const res = await getServices({ limit: 100 });
-      const dataList =
-        res.services || res.data || (Array.isArray(res) ? res : []);
+      const bizParam = searchParams.get("businessId");
+      const queryParams = { limit: 100 };
+      if (bizParam) queryParams.businessId = bizParam;
+
+      const res = await getServices(queryParams);
+      let dataList = [];
+      if (Array.isArray(res)) {
+        dataList = res;
+      } else if (res && Array.isArray(res.services)) {
+        dataList = res.services;
+      } else if (res && Array.isArray(res.data)) {
+        dataList = res.data;
+      }
       setServices(dataList);
     } catch (err) {
       console.error("Error loading services:", err);
@@ -151,7 +204,7 @@ export default function Services() {
       setLoading(false);
       setServicesLoading(false);
     }
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     fetchServices();
@@ -161,59 +214,98 @@ export default function Services() {
   const categoryCounts = useMemo(() => {
     const counts = {};
     services.forEach((s) => {
-      const catName =
-        s.category?.name ||
-        s.category?.title ||
-        (typeof s.category === "string" ? s.category : "General");
-      counts[catName] = (counts[catName] || 0) + 1;
+      const cats = getServiceCategoryNames(s);
+      if (cats.length === 0) {
+        counts["General"] = (counts["General"] || 0) + 1;
+      } else {
+        cats.forEach((catName) => {
+          counts[catName] = (counts[catName] || 0) + 1;
+        });
+      }
     });
     return counts;
-  }, [services]);
+  }, [services, getServiceCategoryNames]);
 
   // Filtered & Sorted services
   const filteredServices = useMemo(() => {
     return services
       .filter((s) => {
+        // Business ID Filter (if specified in URL)
+        const bizFilter = searchParams.get("businessId");
+        if (bizFilter) {
+          const sBizId = s.business?._id || s.business || "";
+          if (String(sBizId) !== String(bizFilter)) return false;
+        }
+
         // Search Query Filter
         if (searchQuery.trim()) {
-          const query = searchQuery.toLowerCase();
-          const nameMatch =
-            s.serviceName?.toLowerCase().includes(query) ||
-            s.name?.toLowerCase().includes(query);
-          const descMatch = s.description?.toLowerCase().includes(query);
-          const catMatch = (
-            s.category?.name || typeof s.category === "string" ? s.category : ""
+          const query = searchQuery.toLowerCase().trim();
+          const nameMatch = (s.serviceName || s.name || "")
+            .toLowerCase()
+            .includes(query);
+          const descMatch = (s.description || s.shortDescription || "")
+            .toLowerCase()
+            .includes(query);
+          const sCatNames = getServiceCategoryNames(s).map((n) =>
+            n.toLowerCase(),
+          );
+          const catMatch = sCatNames.some((n) => n.includes(query));
+          const bizMatch = (
+            s.business?.businessName ||
+            s.business?.tradeName ||
+            ""
           )
             .toLowerCase()
             .includes(query);
-          const bizMatch = s.business?.businessName
-            ?.toLowerCase()
-            .includes(query);
-          if (!nameMatch && !descMatch && !catMatch && !bizMatch) return false;
-        }
+          const tagMatch =
+            Array.isArray(s.tags) &&
+            s.tags.some((t) => String(t).toLowerCase().includes(query));
 
-        // Category Filter
-        if (selectedCategory && selectedCategory !== "All Categories") {
-          const catName =
-            s.category?.name ||
-            s.category?.title ||
-            (typeof s.category === "string" ? s.category : "");
-          const catId = s.category?._id || "";
-          if (
-            catName.toLowerCase() !== selectedCategory.toLowerCase() &&
-            catId !== selectedCategory
-          ) {
+          if (!nameMatch && !descMatch && !catMatch && !bizMatch && !tagMatch) {
             return false;
           }
         }
 
+        // Category Filter
+        if (selectedCategory && selectedCategory !== "All Categories") {
+          const targetStr = selectedCategory.toLowerCase().trim();
+          const targetName =
+            categoryIdToName.get(targetStr)?.toLowerCase() || targetStr;
+
+          const sCatNames = getServiceCategoryNames(s).map((n) =>
+            n.toLowerCase(),
+          );
+          const sCatIds = [
+            String(s.category?._id || s.category || ""),
+            ...(Array.isArray(s.categories)
+              ? s.categories.map((c) => String(c?._id || c || ""))
+              : []),
+          ]
+            .map((id) => id.toLowerCase())
+            .filter(Boolean);
+
+          const matchesName =
+            sCatNames.includes(targetName) || sCatNames.includes(targetStr);
+          const matchesId =
+            sCatIds.includes(targetStr) || sCatIds.includes(targetName);
+
+          if (!matchesName && !matchesId) return false;
+        }
+
         // Price Filter
+        const isEnquiry =
+          s.serviceMode?.toUpperCase() === "ENQUIRY" ||
+          s.bookingType?.toLowerCase() === "inquiry" ||
+          s.allowBooking === false;
         const price = s.pricing?.amount || s.price || 0;
-        if (price < priceMin || price > priceMax) return false;
+        if (!isEnquiry && (price < priceMin || price > priceMax)) return false;
 
         // Rating Filter
-        const rating = s.rating || s.avgRating || 4.8;
-        if (rating < minRating) return false;
+        const rating =
+          s.averageRating !== undefined && s.averageRating !== null
+            ? s.averageRating
+            : s.rating || s.avgRating || 0;
+        if (minRating > 0 && rating < minRating) return false;
 
         return true;
       })
@@ -230,6 +322,7 @@ export default function Services() {
       });
   }, [
     services,
+    searchParams,
     searchQuery,
     selectedCategory,
     priceMin,
@@ -282,14 +375,14 @@ export default function Services() {
             <div className="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-xs sticky top-28 space-y-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal size={18} className="text-[#004ac6]" />
+                  <SlidersHorizontal size={18} className="text-[#2563eb]" />
                   <h3 className="font-black text-slate-900 text-base">
                     Filter Services
                   </h3>
                 </div>
                 <button
                   onClick={handleClearFilters}
-                  className="text-xs font-bold text-[#004ac6] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-bold text-[#2563eb] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw size={13} />
                   <span>Reset</span>
@@ -314,7 +407,7 @@ export default function Services() {
                       placeholder="Search categories..."
                       value={categorySearch}
                       onChange={(e) => setCategorySearch(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#004ac6]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2563eb]"
                     />
                   </div>
                 )}
@@ -324,19 +417,23 @@ export default function Services() {
                     onClick={() => handleCategorySelect("All Categories")}
                     className={`w-full flex items-center justify-between p-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       selectedCategory === "All Categories"
-                        ? "bg-blue-50 text-[#004ac6]"
+                        ? "bg-blue-50 text-[#2563eb]"
                         : "text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     <span>All Categories</span>
-                    <span className="text-[10px] text-slate-400 font-bold">
-                      {services.length}
-                    </span>
                   </button>
 
                   {visibleCategories.map((cat) => {
                     const isSelected =
-                      selectedCategory.toLowerCase() === cat.name.toLowerCase();
+                      selectedCategory.toLowerCase() ===
+                        cat.name.toLowerCase() ||
+                      selectedCategory.toLowerCase() ===
+                        String(cat._id).toLowerCase() ||
+                      (
+                        categoryIdToName.get(selectedCategory.toLowerCase()) ||
+                        ""
+                      ).toLowerCase() === cat.name.toLowerCase();
                     const count = categoryCounts[cat.name] || 0;
                     return (
                       <button
@@ -344,7 +441,7 @@ export default function Services() {
                         onClick={() => handleCategorySelect(cat.name)}
                         className={`w-full flex items-center justify-between p-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                           isSelected
-                            ? "bg-blue-50 text-[#004ac6] font-bold"
+                            ? "bg-blue-50 text-[#2563eb] font-bold"
                             : "text-slate-700 hover:bg-slate-50"
                         }`}
                       >
@@ -352,14 +449,16 @@ export default function Services() {
                           {isSelected && (
                             <Check
                               size={14}
-                              className="text-[#004ac6] shrink-0"
+                              className="text-[#2563eb] shrink-0"
                             />
                           )}
                           <span className="truncate">{cat.name}</span>
                         </div>
-                        <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-full shrink-0">
-                          {count}
-                        </span>
+                        {count > 0 && (
+                          <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-full ml-1 shrink-0">
+                            {count}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -367,7 +466,7 @@ export default function Services() {
                   {categories.length > 7 && (
                     <button
                       onClick={() => setShowMoreCategories(!showMoreCategories)}
-                      className="text-xs font-bold text-[#004ac6] hover:underline pt-1 block"
+                      className="text-xs font-bold text-[#2563eb] hover:underline pt-1 block"
                     >
                       {showMoreCategories
                         ? "- Show Less"
@@ -383,7 +482,7 @@ export default function Services() {
                   <label className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
                     Price Range (₹)
                   </label>
-                  <span className="text-xs font-bold text-[#004ac6]">
+                  <span className="text-xs font-bold text-[#2563eb]">
                     Up to ₹{priceMax.toLocaleString("en-IN")}
                   </span>
                 </div>
@@ -395,7 +494,7 @@ export default function Services() {
                   step="500"
                   value={priceMax}
                   onChange={(e) => setPriceMax(Number(e.target.value))}
-                  className="w-full accent-[#004ac6] cursor-pointer"
+                  className="w-full accent-[#2563eb] cursor-pointer"
                 />
 
                 <div className="flex items-center gap-2 pt-1">
@@ -458,7 +557,7 @@ export default function Services() {
                 <div className="bg-blue-50/70 border border-blue-100 p-3.5 rounded-2xl flex items-start gap-3">
                   <ShieldCheck
                     size={20}
-                    className="text-[#004ac6] shrink-0 mt-0.5"
+                    className="text-[#2563eb] shrink-0 mt-0.5"
                   />
                   <p className="text-[11px] text-slate-700 font-medium leading-relaxed">
                     All service professionals on ILUMAA Studio are
@@ -501,7 +600,7 @@ export default function Services() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#004ac6] cursor-pointer"
+                    className="bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#2563eb] cursor-pointer"
                   >
                     <option value="rating-desc">Highest Rated</option>
                     <option value="price-asc">Price: Low to High</option>
@@ -515,7 +614,7 @@ export default function Services() {
                     onClick={() => setViewMode("list")}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                       viewMode === "list"
-                        ? "bg-white text-[#004ac6] shadow-xs"
+                        ? "bg-white text-[#2563eb] shadow-xs"
                         : "text-slate-500 hover:text-slate-900"
                     }`}
                     title="List View"
@@ -526,7 +625,7 @@ export default function Services() {
                     onClick={() => setViewMode("grid")}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                       viewMode === "grid"
-                        ? "bg-white text-[#004ac6] shadow-xs"
+                        ? "bg-white text-[#2563eb] shadow-xs"
                         : "text-slate-500 hover:text-slate-900"
                     }`}
                     title="Grid View"
@@ -549,7 +648,7 @@ export default function Services() {
             {/* Empty State */}
             {!servicesLoading && filteredServices.length === 0 && (
               <div className="bg-white border border-slate-200/90 rounded-3xl p-12 text-center shadow-xs space-y-4">
-                <div className="w-16 h-16 bg-blue-50 rounded-3xl flex items-center justify-center mx-auto text-[#004ac6]">
+                <div className="w-16 h-16 bg-blue-50 rounded-3xl flex items-center justify-center mx-auto text-[#2563eb]">
                   <Search size={30} />
                 </div>
                 <h3 className="text-lg font-black text-slate-900">
@@ -562,7 +661,7 @@ export default function Services() {
                 </p>
                 <button
                   onClick={handleClearFilters}
-                  className="bg-[#004ac6] hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-extrabold text-xs transition-all shadow-md cursor-pointer"
+                  className="bg-[#2563eb] hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-extrabold text-xs transition-all shadow-md cursor-pointer"
                 >
                   Reset All Filters
                 </button>
@@ -579,28 +678,44 @@ export default function Services() {
                 }
               >
                 {paginatedServices.map((service) => {
+                  const isEnquiryOnly =
+                    service.serviceMode?.toUpperCase() === "ENQUIRY" ||
+                    service.bookingType?.toLowerCase() === "inquiry" ||
+                    service.allowBooking === false;
                   const sPrice = service.pricing?.amount || service.price || 0;
                   const sRating = service.rating || service.avgRating || 4.9;
+                  const catNames = getServiceCategoryNames(service);
                   const sCategoryName =
+                    catNames[0] ||
                     service.category?.name ||
                     service.category?.title ||
-                    (typeof service.category === "string"
-                      ? service.category
-                      : "Service");
+                    "Service";
                   const sBizName =
                     service.business?.businessName ||
                     service.business?.slug ||
                     "Verified Partner";
+                  const imgCount = Array.isArray(service.images)
+                    ? service.images.length
+                    : 0;
                   const imgUrl =
-                    service.images?.[0] ||
-                    service.thumbnail ||
-                    "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80";
+                    service.thumbnail?.url ||
+                    (typeof service.thumbnail === "string"
+                      ? service.thumbnail
+                      : null) ||
+                    service.images?.[0]?.url ||
+                    (typeof service.images?.[0] === "string"
+                      ? service.images[0]
+                      : null) ||
+                    (typeof service.image === "string"
+                      ? service.image
+                      : service.image?.url) ||
+                    "https://thumbs.dreamstime.com/b/default-image-icon-vector-missing-picture-page-website-design-mobile-app-no-photo-available-236105299.jpg";
 
                   if (viewMode === "list") {
                     return (
                       <div
                         key={service._id}
-                        className="bg-white border border-slate-200/90 hover:border-[#004ac6]/40 rounded-3xl p-4 shadow-xs hover:shadow-lg transition-all flex flex-col sm:flex-row gap-5 group"
+                        className="bg-white border border-slate-200/90 hover:border-[#2563eb]/40 rounded-3xl p-4 shadow-xs hover:shadow-lg transition-all flex flex-col sm:flex-row gap-5 group"
                       >
                         <div className="sm:w-48 h-40 rounded-2xl overflow-hidden bg-slate-100 shrink-0 relative">
                           <img
@@ -611,12 +726,18 @@ export default function Services() {
                           <div className="absolute top-2.5 left-2.5 bg-slate-900/80 backdrop-blur-xs text-white px-2 py-0.5 rounded-full text-[10px] font-bold">
                             {sCategoryName}
                           </div>
+                          {imgCount > 1 && (
+                            <div className="absolute bottom-2.5 right-2.5 bg-black/70 backdrop-blur-xs text-white px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                              <Camera size={11} />
+                              <span>{imgCount}</span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex-1 flex flex-col justify-between space-y-3">
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="text-[10px] font-black uppercase text-[#004ac6] tracking-wider">
+                              <span className="text-[10px] font-black uppercase text-[#2563eb] tracking-wider">
                                 {sBizName}
                               </span>
                               <div className="flex items-center gap-1 text-amber-500 font-black text-xs">
@@ -625,35 +746,95 @@ export default function Services() {
                               </div>
                             </div>
 
-                            <h3 className="text-base font-black text-slate-900 group-hover:text-[#004ac6] transition-colors">
+                            <h3 className="text-base font-black text-slate-900 group-hover:text-[#2563eb] transition-colors">
                               {service.serviceName || service.name}
                             </h3>
                             <p className="text-xs text-slate-500 font-medium line-clamp-2 mt-1">
                               {service.description}
                             </p>
+
+                            {/* Category-Adaptive Attribute Chips */}
+                            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                              {service.deliveryType && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
+                                  {service.deliveryType === "AT_HOME"
+                                    ? "Doorstep / At-Home"
+                                    : service.deliveryType === "REMOTE"
+                                    ? "Remote / Online"
+                                    : service.deliveryType === "HYBRID"
+                                    ? "Hybrid"
+                                    : "On-Site Visit"}
+                                </span>
+                              )}
+                              {service.customAttributes?.technology && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                                  Tech: {Array.isArray(service.customAttributes.technology)
+                                    ? service.customAttributes.technology.slice(0, 3).join(", ")
+                                    : String(service.customAttributes.technology)}
+                                </span>
+                              )}
+                              {service.customAttributes?.massageType && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">
+                                  Treatment: {String(service.customAttributes.massageType)}
+                                </span>
+                              )}
+                              {service.customAttributes?.subject && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700">
+                                  Subject: {String(service.customAttributes.subject)}
+                                </span>
+                              )}
+                              {service.customAttributes?.applianceType && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
+                                  Appliance: {String(service.customAttributes.applianceType)}
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                             <div>
-                              <span className="text-[10px] text-slate-400 font-bold block">
-                                Starting From
-                              </span>
-                              <span className="text-lg font-black text-slate-900">
-                                ₹{sPrice.toLocaleString("en-IN")}
-                              </span>
+                              {isEnquiryOnly ? (
+                                <div>
+                                  <span className="text-[10px] text-[#2563eb] font-extrabold uppercase tracking-wider block">
+                                    Enquiry Only
+                                  </span>
+                                  <span className="text-sm font-black text-slate-900">
+                                    Custom Quote
+                                  </span>
+                                </div>
+                              ) : (
+                                <div>
+                                  <span className="text-[10px] text-slate-400 font-bold block">
+                                    Starting From
+                                  </span>
+                                  <span className="text-lg font-black text-slate-900">
+                                    ₹{sPrice.toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-3">
                               <div className="flex items-center gap-1 text-xs text-slate-500 font-bold">
-                                <Clock size={13} className="text-[#004ac6]" />
-                                <span>{formatDuration(service.duration)}</span>
+                                <Link
+                                  to={`/services/${service._id}`}
+                                  className="border border-black/10 hover:border-[#2563eb] px-3 py-1 rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center gap-1"
+                                >
+                                  <span>View Details</span>
+                                </Link>
                               </div>
 
                               <Link
                                 to={`/services/${service._id}`}
-                                className="bg-[#004ac6] hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center gap-1"
+                                className="bg-[#2563eb] hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center gap-1"
                               >
-                                <span>Book Now</span>
+                                <span>
+                                  {isEnquiryOnly
+                                    ? "Send Enquiry"
+                                    : service.serviceMode === "BOTH"
+                                    ? "Book / Enquire"
+                                    : "Book Now"}
+                                </span>
                                 <ArrowRight size={13} />
                               </Link>
                             </div>
@@ -667,7 +848,7 @@ export default function Services() {
                   return (
                     <div
                       key={service._id}
-                      className="bg-white border border-slate-200/90 hover:border-[#004ac6]/50 rounded-3xl overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
+                      className="bg-white border border-slate-200/90 hover:border-[#2563eb]/50 rounded-3xl overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
                     >
                       <div>
                         {/* Thumbnail & Image Badges */}
@@ -678,26 +859,64 @@ export default function Services() {
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                           <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-extrabold text-slate-900 shadow-2xs flex items-center gap-1">
-                            <Tag size={11} className="text-[#004ac6]" />
+                            <Tag size={11} className="text-[#2563eb]" />
                             <span>{sCategoryName}</span>
                           </div>
                           <div className="absolute top-3 right-3 bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full text-[11px] font-black shadow-2xs flex items-center gap-1">
                             <Star size={12} className="fill-slate-950" />
                             <span>{sRating}</span>
                           </div>
+                          {imgCount > 1 && (
+                            <div className="absolute bottom-2.5 right-2.5 bg-black/70 backdrop-blur-xs text-white px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                              <Camera size={11} />
+                              <span>{imgCount}</span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Card Content */}
                         <div className="p-4 space-y-2">
-                          <p className="text-[10px] font-black text-[#004ac6] uppercase tracking-wider truncate">
+                          <p className="text-[10px] font-black text-[#2563eb] uppercase tracking-wider truncate">
                             {sBizName}
                           </p>
-                          <h3 className="font-black text-slate-900 text-sm group-hover:text-[#004ac6] transition-colors line-clamp-1">
+                          <h3 className="font-black text-slate-900 text-sm group-hover:text-[#2563eb] transition-colors line-clamp-1">
                             {service.serviceName || service.name}
                           </h3>
                           <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
                             {service.description}
                           </p>
+
+                          {/* Industry Attribute Badges */}
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {service.deliveryType && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
+                                {service.deliveryType === "AT_HOME"
+                                  ? "At-Home"
+                                  : service.deliveryType === "REMOTE"
+                                  ? "Remote"
+                                  : service.deliveryType === "HYBRID"
+                                  ? "Hybrid"
+                                  : "On-Site"}
+                              </span>
+                            )}
+                            {service.customAttributes?.technology && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 truncate max-w-[130px]">
+                                {Array.isArray(service.customAttributes.technology)
+                                  ? service.customAttributes.technology.slice(0, 2).join(", ")
+                                  : String(service.customAttributes.technology)}
+                              </span>
+                            )}
+                            {service.customAttributes?.massageType && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                                {String(service.customAttributes.massageType)}
+                              </span>
+                            )}
+                            {service.customAttributes?.subject && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">
+                                {String(service.customAttributes.subject)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -705,24 +924,45 @@ export default function Services() {
                       <div className="p-4 pt-0 space-y-3">
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                           <div>
-                            <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wider">
-                              Starting Price
-                            </span>
-                            <span className="text-base font-black text-slate-900">
-                              ₹{sPrice.toLocaleString("en-IN")}
-                            </span>
+                            {isEnquiryOnly ? (
+                              <div>
+                                <span className="text-[9px] text-[#2563eb] font-extrabold uppercase tracking-wider block">
+                                  Enquiry Only
+                                </span>
+                                <span className="text-sm font-black text-slate-900">
+                                  Custom Proposal
+                                </span>
+                              </div>
+                            ) : (
+                              <div>
+                                <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wider">
+                                  Starting Price
+                                </span>
+                                <span className="text-base font-black text-slate-900">
+                                  ₹{sPrice.toLocaleString("en-IN")}
+                                </span>
+                              </div>
+                            )}
                           </div>
-                          <div className="flex items-center gap-1 text-xs text-slate-500 font-bold">
-                            <Clock size={12} className="text-[#004ac6]" />
-                            <span>{formatDuration(service.duration)}</span>
-                          </div>
+                          {!isEnquiryOnly && (
+                            <div className="flex items-center gap-1 text-xs text-slate-500 font-bold">
+                              <Clock size={12} className="text-[#2563eb]" />
+                              <span>{formatDuration(service.duration)}</span>
+                            </div>
+                          )}
                         </div>
 
                         <Link
                           to={`/services/${service._id}`}
-                          className="w-full bg-slate-900 group-hover:bg-[#004ac6] text-white text-center py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shadow-2xs"
+                          className="w-full bg-slate-900 group-hover:bg-[#2563eb] text-white text-center py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shadow-2xs"
                         >
-                          <span>Book Appointment</span>
+                          <span>
+                            {isEnquiryOnly
+                              ? "Send Enquiry"
+                              : service.serviceMode === "BOTH"
+                              ? "Book / Enquire"
+                              : "Book Appointment"}
+                          </span>
                           <ArrowRight size={14} />
                         </Link>
                       </div>
@@ -766,7 +1006,7 @@ export default function Services() {
           <div className="w-full max-w-xs bg-white h-full overflow-y-auto p-5 space-y-6 shadow-2xl animate-in slide-in-from-right duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2">
-                <Filter size={18} className="text-[#004ac6]" />
+                <Filter size={18} className="text-[#2563eb]" />
                 <h3 className="font-black text-slate-900 text-base">Filters</h3>
               </div>
               <button
@@ -790,7 +1030,7 @@ export default function Services() {
                   }}
                   className={`w-full text-left p-2 rounded-xl text-xs font-bold ${
                     selectedCategory === "All Categories"
-                      ? "bg-blue-50 text-[#004ac6]"
+                      ? "bg-blue-50 text-[#2563eb]"
                       : "text-slate-700"
                   }`}
                 >
@@ -805,7 +1045,7 @@ export default function Services() {
                     }}
                     className={`w-full text-left p-2 rounded-xl text-xs font-semibold ${
                       selectedCategory.toLowerCase() === cat.name.toLowerCase()
-                        ? "bg-blue-50 text-[#004ac6] font-bold"
+                        ? "bg-blue-50 text-[#2563eb] font-bold"
                         : "text-slate-700"
                     }`}
                   >
@@ -819,7 +1059,7 @@ export default function Services() {
             <div className="pt-4 border-t border-slate-100 space-y-2">
               <button
                 onClick={() => setMobileFilterOpen(false)}
-                className="w-full bg-[#004ac6] text-white py-2.5 rounded-xl font-bold text-xs"
+                className="w-full bg-[#2563eb] text-white py-2.5 rounded-xl font-bold text-xs"
               >
                 Apply Filters
               </button>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import {
@@ -30,6 +30,7 @@ import {
   Printer,
   ChevronDown,
   ChevronUp,
+  Globe,
 } from "lucide-react";
 import {
   removeFromCart,
@@ -45,9 +46,13 @@ import {
   getRazorpayKey,
   createRazorpayOrder,
   verifyRazorpayPayment,
+  getStripePublishableKey,
+  createStripePaymentIntent,
 } from "../../api/paymentApi";
+import StripeCheckoutModal from "../../Components/Payment/StripeCheckoutModal";
 import baseApi from "../../api/baseApi";
 import toast from "react-hot-toast";
+import { playOrderConfirmedSound } from "../../utils/soundEffects";
 import ProductCard from "../../Components/ProductCard";
 import { ProductGridSkeleton } from "../../Components/Skeletons";
 
@@ -63,8 +68,26 @@ function Cart() {
   const [step, setStep] = useState("cart");
   const [createdOrder, setCreatedOrder] = useState(null);
   const [placingOrder, setPlacingOrder] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("cod"); // 'cod' | 'razorpay'
+  const [paymentMethod, setPaymentMethod] = useState("razorpay"); // 'cod' | 'razorpay' | 'stripe'
   const [orderNotes, setOrderNotes] = useState("");
+
+  // Stripe Modal States
+  const [stripeModalOpen, setStripeModalOpen] = useState(false);
+  const [stripeClientSecret, setStripeClientSecret] = useState("");
+  const [stripePublishableKey, setStripePublishableKey] = useState("");
+  const [stripePaymentId, setStripePaymentId] = useState(null);
+  const [stripeOrder, setStripeOrder] = useState(null);
+
+  const handleStripeSuccess = (updatedOrder, paymentIntent) => {
+    setStripeModalOpen(false);
+    dispatch(clearCart());
+    try {
+      playOrderConfirmedSound();
+    } catch (_) {}
+    setCreatedOrder(updatedOrder || stripeOrder);
+    setStep("success");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // Coupon states
   const [couponCodeInput, setCouponCodeInput] = useState("");
@@ -88,10 +111,21 @@ function Cart() {
     phone: user?.phone || "",
   });
 
-  // Pincode validation states
+  // Derived cart subtotal
+  const subtotal = useMemo(
+    () =>
+      cartItems.reduce(
+        (acc, item) => acc + (item.price || 0) * (item.quantity || 1),
+        0,
+      ),
+    [cartItems],
+  );
+
+  // Pincode validation states with Shadowfax live courier details
   const [pincodeValidation, setPincodeValidation] = useState({
     results: {},
     allAvailable: true,
+    courierInfo: null,
   });
   const [validatingPincode, setValidatingPincode] = useState(false);
 
@@ -102,6 +136,7 @@ function Cart() {
   const [recommendedProducts, setRecommendedProducts] = useState([]);
   const [loadingRecommendations, setLoadingRecommendations] = useState(false);
   const recScrollRef = useRef(null);
+  const quoteSeqRef = useRef(0);
 
   // Fetch Recommended / Similar Products
   useEffect(() => {
@@ -371,11 +406,15 @@ function Cart() {
   // Auto-populate orderNotes from hamper calligraphy greeting if available
   useEffect(() => {
     if (!orderNotes) {
-      const hamperItem = cartItems.find((it) => it.hamperNote || it.hamperRecipient);
+      const hamperItem = cartItems.find(
+        (it) => it.hamperNote || it.hamperRecipient,
+      );
       if (hamperItem) {
         const parts = [];
-        if (hamperItem.hamperRecipient) parts.push(`To: ${hamperItem.hamperRecipient}`);
-        if (hamperItem.hamperSender) parts.push(`From: ${hamperItem.hamperSender}`);
+        if (hamperItem.hamperRecipient)
+          parts.push(`To: ${hamperItem.hamperRecipient}`);
+        if (hamperItem.hamperSender)
+          parts.push(`From: ${hamperItem.hamperSender}`);
         if (hamperItem.hamperNote) parts.push(`"${hamperItem.hamperNote}"`);
         setOrderNotes(parts.join(" | "));
       }
@@ -421,26 +460,33 @@ function Cart() {
       if (cartItems.length === 0) return;
 
       const zip = shippingAddress.zip?.toString().trim();
+      const currentSeq = ++quoteSeqRef.current;
+
       if (/^\d{6}$/.test(zip)) {
         setValidatingPincode(true);
-        const { results, allAvailable } = await validateCartItemsPincode(
-          cartItems,
-          zip,
-        );
-        if (isMounted) {
-          setPincodeValidation({ results, allAvailable });
+        const { results, allAvailable, courierInfo } =
+          await validateCartItemsPincode(cartItems, zip, {
+            subtotal,
+            paymentMode: paymentMethod === "cod" ? "COD" : "PREPAID",
+          });
+        if (isMounted && currentSeq === quoteSeqRef.current) {
+          setPincodeValidation({ results, allAvailable, courierInfo });
           setValidatingPincode(false);
         }
       } else {
         const results = {};
         cartItems.forEach((item) => {
           results[item._id] = {
-            available: false,
-            message: "Enter a valid 6-digit pincode to check delivery",
+            available: true,
+            message: "Enter 6-digit PIN code to check ILUMAA delivery",
           };
         });
-        if (isMounted) {
-          setPincodeValidation({ results, allAvailable: false });
+        if (isMounted && currentSeq === quoteSeqRef.current) {
+          setPincodeValidation({
+            results,
+            allAvailable: true,
+            courierInfo: null,
+          });
           setValidatingPincode(false);
         }
       }
@@ -451,7 +497,7 @@ function Cart() {
     return () => {
       isMounted = false;
     };
-  }, [cartItems, shippingAddress.zip]);
+  }, [cartItems, shippingAddress.zip, paymentMethod, subtotal]);
 
   const handleRemoveCouponQuiet = () => {
     setDiscountAmount(0);
@@ -655,11 +701,6 @@ function Cart() {
     return 5;
   };
 
-  const subtotal = cartItems.reduce(
-    (acc, item) => acc + (item.price || 0) * (item.quantity || 1),
-    0,
-  );
-
   // CompareAtPrice savings
   const productSavings = cartItems.reduce((acc, item) => {
     const comparePrice = Number(item.compareAtPrice) || 0;
@@ -677,7 +718,21 @@ function Cart() {
   }, 0);
 
   const platformFee = 0;
-  const shipping = subtotal >= 5000 || subtotal === 0 ? 0 : 99;
+  // Calculate dynamic shipping strictly based on verified Shadowfax 3PL courier rate
+  const courierShippingRate =
+    pincodeValidation.courierInfo?.shippingFee !== undefined
+      ? Number(pincodeValidation.courierInfo.shippingFee)
+      : pincodeValidation.courierInfo?.courierRate !== undefined
+        ? Number(pincodeValidation.courierInfo.courierRate)
+        : 0;
+
+  const isShippingVerified =
+    cartItems.length > 0 &&
+    pincodeValidation.courierInfo &&
+    pincodeValidation.courierInfo.serviceable === true &&
+    typeof pincodeValidation.courierInfo.shippingFee === "number";
+
+  const shipping = cartItems.length === 0 ? 0 : courierShippingRate;
   const taxableAmount = Math.max(0, subtotal - discountAmount + shipping);
   const total = Math.max(
     0,
@@ -695,13 +750,23 @@ function Cart() {
       return;
     }
     if (!shippingAddress.zip || !/^\d{6}$/.test(shippingAddress.zip.trim())) {
-      toast.error("Please enter a valid 6-digit shipping pincode");
+      toast.error(
+        "Please enter a valid 6-digit delivery pincode to check ILUMAA serviceability",
+      );
       return;
     }
-    if (!pincodeValidation.allAvailable) {
+    if (!isShippingVerified || !pincodeValidation.allAvailable) {
       toast.error(
-        "Some items cannot be delivered to the selected pincode. Please update address or remove unavailable products.",
+        pincodeValidation.courierInfo?.message ||
+          "ILUMAA delivery rate could not be verified for the entered pincode. Please update address or remove unavailable products.",
       );
+      return;
+    }
+    if (
+      pincodeValidation.courierInfo?.expiresAt &&
+      new Date(pincodeValidation.courierInfo.expiresAt).getTime() < Date.now()
+    ) {
+      toast.error("Shipping quotation has expired. Refreshing rates...");
       return;
     }
     setStep("checkout");
@@ -725,6 +790,16 @@ function Cart() {
     if (!pincodeValidation.allAvailable) {
       toast.error(
         "Some items cannot be delivered to your shipping pincode. Order placement blocked.",
+      );
+      return;
+    }
+
+    if (
+      pincodeValidation.courierInfo?.expiresAt &&
+      new Date(pincodeValidation.courierInfo.expiresAt).getTime() < Date.now()
+    ) {
+      toast.error(
+        "Shipping quotation has expired. Please refresh the page to calculate current rates.",
       );
       return;
     }
@@ -764,23 +839,74 @@ function Cart() {
           type: paymentMethod === "cod" ? "COD" : "Razorpay",
           status: "Pending",
         },
+        shippingQuote: pincodeValidation.courierInfo?.quoteId
+          ? {
+              quoteId: pincodeValidation.courierInfo.quoteId,
+              quoteToken: pincodeValidation.courierInfo.quoteToken,
+              expiresAt: pincodeValidation.courierInfo.expiresAt,
+              totalShippingFee: shipping,
+              deliveryPincode: shippingAddress.zip,
+            }
+          : null,
         shippingPrice: shipping,
         taxPrice: tax,
         couponCode: appliedCouponCode || undefined,
         totalPrice: total,
-        orderNotes: orderNotes.trim() || cartItems.find((it) => it.hamperNote)?.hamperNote || "",
-        notes: orderNotes.trim() || cartItems.find((it) => it.hamperNote)?.hamperNote || "",
+        orderNotes:
+          orderNotes.trim() ||
+          cartItems.find((it) => it.hamperNote)?.hamperNote ||
+          "",
+        notes:
+          orderNotes.trim() ||
+          cartItems.find((it) => it.hamperNote)?.hamperNote ||
+          "",
       };
 
       if (paymentMethod === "cod") {
         const order = await placeOrder(orderPayload);
         setCreatedOrder(order);
         dispatch(clearCart());
+        try {
+          playOrderConfirmedSound();
+        } catch (_) {}
         setStep("success");
         window.scrollTo({ top: 0, behavior: "smooth" });
         toast.success("Order placed successfully!");
+      } else if (paymentMethod === "stripe") {
+        // Stripe Online Flow - Card & Digital Wallets
+        const pendingOrderPayload = {
+          ...orderPayload,
+          paymentInfo: {
+            type: "Online",
+            method: "Stripe",
+            status: "Pending",
+          },
+        };
+
+        const initialOrder = await placeOrder(pendingOrderPayload);
+        setCreatedOrder(initialOrder);
+        setStripeOrder(initialOrder);
+
+        const stripeRes = await createStripePaymentIntent({
+          orderId: initialOrder._id,
+          amount: initialOrder.totalPrice,
+          currency: "INR",
+          customerEmail: shippingAddress.email || user?.email || "",
+          customerName: shippingAddress.fullName || user?.name || "",
+        });
+
+        if (!stripeRes?.clientSecret) {
+          throw new Error("Unable to initialize Stripe payment session.");
+        }
+
+        const pubKey = stripeRes.publishableKey || (await getStripePublishableKey());
+        setStripeClientSecret(stripeRes.clientSecret);
+        setStripePublishableKey(pubKey);
+        setStripePaymentId(stripeRes.paymentId || null);
+        setStripeModalOpen(true);
+        setPlacingOrder(false);
       } else {
-        // Razorpay Online Flow
+        // Razorpay Online Flow - Durable Checkout Lifecycle
         const isLoaded = await loadRazorpayScript();
         if (!isLoaded) {
           toast.error(
@@ -790,58 +916,90 @@ function Cart() {
           return;
         }
 
-        const razorpayRes = await createRazorpayOrder({
-          amount: total,
-          currency: "INR",
-          receipt: `rcpt_${Date.now()}`,
-        });
+        // 1. Create internal pending order first to guarantee no unrecorded charges
+        const pendingOrderPayload = {
+          ...orderPayload,
+          paymentInfo: {
+            type: "Razorpay",
+            method: "Razorpay",
+            status: "Pending",
+          },
+        };
 
-        const rzpOrderData = razorpayRes?.order || razorpayRes;
-        const rzpKey = razorpayRes?.key || (await getRazorpayKey());
-        const rzpOrderId = rzpOrderData?.id || null;
+        const initialOrder = await placeOrder(pendingOrderPayload);
+        setCreatedOrder(initialOrder);
+
+        let rzpOrderData = initialOrder?.razorpay;
+        let rzpKey = rzpOrderData?.key || (await getRazorpayKey());
+        let rzpOrderId = rzpOrderData?.orderId || null;
+        let paymentId = rzpOrderData?.paymentId || null;
+
+        // If backend did not auto-return razorpay details, initialize with authoritative orderId
+        if (!rzpOrderId) {
+          const razorpayRes = await createRazorpayOrder({
+            orderId: initialOrder._id,
+            amount: initialOrder.totalPrice,
+            currency: "INR",
+          });
+          rzpOrderData = razorpayRes?.order || razorpayRes;
+          rzpKey = razorpayRes?.key || rzpKey;
+          rzpOrderId = rzpOrderData?.id || null;
+          paymentId = razorpayRes?.paymentId || null;
+        }
 
         const options = {
           key: rzpKey,
-          amount: rzpOrderData?.amount || Math.round(total * 100),
+          amount:
+            rzpOrderData?.amount ||
+            Math.round(Number(initialOrder.totalPrice) * 100),
           currency: rzpOrderData?.currency || "INR",
           name: "ILumaaStudio",
-          description: `Payment for Order`,
+          description: `Payment for Order #${initialOrder._id.toString().slice(-6).toUpperCase()}`,
+          order_id: rzpOrderId,
           handler: async (response) => {
             try {
+              if (!response.razorpay_signature) {
+                toast.error("Payment signature missing from gateway callback.");
+                return;
+              }
+
               const verifyRes = await verifyRazorpayPayment({
                 razorpay_order_id: response.razorpay_order_id || rzpOrderId,
                 razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature:
-                  response.razorpay_signature || "standard_auth",
-                paymentId: razorpayRes?.paymentId || null,
+                razorpay_signature: response.razorpay_signature,
+                orderId: initialOrder._id,
+                paymentId,
               });
 
               if (verifyRes.success) {
-                const finalOrder = await placeOrder({
-                  ...orderPayload,
-                  paymentInfo: {
-                    type: "Razorpay",
-                    status: "Completed",
-                    transactionId: response.razorpay_payment_id,
-                    razorpayOrderId: response.razorpay_order_id || rzpOrderId,
-                    method: "Razorpay",
-                    id: razorpayRes?.paymentId || null,
-                  },
-                });
-                setCreatedOrder(finalOrder);
                 dispatch(clearCart());
+                try {
+                  playOrderConfirmedSound();
+                } catch (_) {}
                 setStep("success");
                 window.scrollTo({ top: 0, behavior: "smooth" });
                 toast.success("Payment successful & order placed!");
               } else {
-                toast.error("Payment verification failed.");
+                toast.error(
+                  "Payment verification failed. Please check order status in My Orders.",
+                );
               }
             } catch (err) {
               console.error("Verification error:", err);
               toast.error(
                 err.response?.data?.message || "Error verifying payment.",
               );
+            } finally {
+              setPlacingOrder(false);
             }
+          },
+          modal: {
+            ondismiss: () => {
+              toast.info(
+                "Payment window closed. Your order is saved as pending in My Orders.",
+              );
+              setPlacingOrder(false);
+            },
           },
           prefill: {
             name: shippingAddress.fullName || user?.name || "",
@@ -853,11 +1011,14 @@ function Cart() {
           },
         };
 
-        if (rzpOrderId) {
-          options.order_id = rzpOrderId;
-        }
-
         const paymentObject = new window.Razorpay(options);
+        paymentObject.on("payment.failed", (failedRes) => {
+          console.warn("Payment failed:", failedRes.error);
+          toast.error(
+            failedRes.error?.description || "Payment failed. Please retry.",
+          );
+          setPlacingOrder(false);
+        });
         paymentObject.open();
       }
     } catch (error) {
@@ -1034,29 +1195,10 @@ function Cart() {
                   <PackagePlus size={15} className="text-[#2563eb]" />
                   <span>Add More Products</span>
                 </Link>
-
-                {/* Delivery Pincode Bar */}
-                <div className="bg-slate-50 p-2 sm:p-2.5 rounded-2xl border border-slate-200 shadow-2xs flex items-center gap-2 max-w-full sm:max-w-xs w-full">
-                  <MapPin size={16} className="text-[#2563eb] shrink-0 ml-1" />
-                  <span className="text-[11px] font-bold text-slate-600 shrink-0 hidden xs:inline">
-                    PIN Code:
-                  </span>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="Enter 6-digit Pincode"
-                    value={shippingAddress.zip}
-                    onChange={(e) => {
-                      const zipVal = e.target.value.replace(/\D/g, "");
-                      setShippingAddress((prev) => ({ ...prev, zip: zipVal }));
-                    }}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs outline-none focus:border-[#2563eb] font-bold text-slate-900"
-                  />
-                </div>
               </div>
             </div>
 
-            {/* Warning Banner if products unavailable */}
+            {/* Warning Banner if products unavailable on Shadowfax */}
             {!pincodeValidation.allAvailable &&
               shippingAddress.zip?.length === 6 && (
                 <div className="bg-rose-50 border border-rose-200 rounded-2xl sm:rounded-3xl p-4 sm:p-5 mb-6 text-rose-800 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xs">
@@ -1066,14 +1208,24 @@ function Cart() {
                       className="text-rose-600 shrink-0 mt-0.5"
                     />
                     <div>
-                      <h4 className="font-bold text-sm">Delivery Notice</h4>
+                      <h4 className="font-bold text-sm">
+                        ILUMAA Delivery Notice
+                      </h4>
                       <p className="text-xs mt-0.5 leading-relaxed">
-                        The following item(s) cannot be delivered to pincode{" "}
-                        <span className="font-bold">{shippingAddress.zip}</span>
-                        :{" "}
-                        <span className="font-semibold">
-                          {unavailableCartItems.map((i) => i.name).join(", ")}
-                        </span>
+                        {pincodeValidation.courierInfo?.message || (
+                          <>
+                            The following item(s) cannot be delivered to pincode{" "}
+                            <span className="font-bold">
+                              {shippingAddress.zip}
+                            </span>
+                            :{" "}
+                            <span className="font-semibold">
+                              {unavailableCartItems
+                                .map((i) => i.name)
+                                .join(", ")}
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1090,7 +1242,9 @@ function Cart() {
 
             <div className="grid lg:grid-cols-3 gap-6 sm:gap-8">
               {/* Cart Items List */}
-              <div className="lg:col-span-2 space-y-4">                {(() => {
+              <div className="lg:col-span-2 space-y-4">
+                {" "}
+                {(() => {
                   const hamperGroups = {};
                   const standaloneItems = [];
 
@@ -1191,7 +1345,9 @@ function Cart() {
                                   {item.source === "store" ? (
                                     <span className="text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                                       <Store size={10} />
-                                      {item.storeName ? `Store: ${item.storeName}` : "Store"}
+                                      {item.storeName
+                                        ? `Store: ${item.storeName}`
+                                        : "Store"}
                                     </span>
                                   ) : (
                                     <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -1206,7 +1362,7 @@ function Cart() {
                                         : item.category}
                                     </span>
                                   )}
-                                  {/* Pincode Availability Status */}
+                                  {/* Shadowfax Pincode Availability Status */}
                                   {shippingAddress.zip?.length === 6 &&
                                     (validatingPincode ? (
                                       <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md font-bold flex items-center gap-1">
@@ -1214,15 +1370,20 @@ function Cart() {
                                           size={10}
                                           className="animate-spin"
                                         />{" "}
-                                        Checking...
+                                        Checking ILUMAA...
                                       </span>
                                     ) : isItemAvailable ? (
                                       <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md font-bold flex items-center gap-1">
-                                        <CheckCircle2 size={11} /> Serviceable
+                                        <CheckCircle2 size={11} /> ILUMAA
+                                        Deliverable
+                                        {valStatus?.estimatedDays
+                                          ? ` (${valStatus.estimatedDays}d)`
+                                          : ""}
                                       </span>
                                     ) : (
                                       <span className="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-2 py-0.5 rounded-md font-bold flex items-center gap-1">
                                         <XCircle size={11} /> Not Deliverable
+                                        via ILUMAA
                                       </span>
                                     ))}
                                 </div>
@@ -1444,7 +1605,6 @@ function Cart() {
                     </div>
                   );
                 })()}
-
                 {/* Option to add other products or browse store */}
                 <div className="bg-gradient-to-r from-blue-50/80 via-indigo-50/40 to-blue-50/60 border border-blue-100 rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
                   <div className="flex items-center gap-3 text-left w-full sm:w-auto">
@@ -1477,45 +1637,10 @@ function Cart() {
                   <h2 className="text-lg sm:text-xl font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center justify-between">
                     <span>Order Summary</span>
                     <span className="text-xs font-semibold text-slate-500">
-                      {cartItems.reduce(
-                        (sum, i) => sum + (i.quantity || 1),
-                        0,
-                      )}{" "}
+                      {cartItems.reduce((sum, i) => sum + (i.quantity || 1), 0)}{" "}
                       items
                     </span>
                   </h2>
-
-                  {/* Free Shipping Progress bar */}
-                  <div className="bg-slate-50 rounded-2xl p-3 border border-slate-100">
-                    <div className="flex justify-between items-center text-xs font-bold mb-1.5">
-                      <span className="flex items-center gap-1.5 text-slate-700">
-                        <Truck
-                          size={14}
-                          className={
-                            subtotal >= 5000
-                              ? "text-emerald-600"
-                              : "text-[#2563eb]"
-                          }
-                        />
-                        {subtotal >= 5000
-                          ? "Free Express Shipping Unlocked!"
-                          : `Add ₹${5000 - subtotal} more for FREE Delivery`}
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        {Math.min(100, Math.round((subtotal / 5000) * 100))}%
-                      </span>
-                    </div>
-                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          subtotal >= 5000 ? "bg-emerald-500" : "bg-[#2563eb]"
-                        }`}
-                        style={{
-                          width: `${Math.min(100, Math.max(5, (subtotal / 5000) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
 
                   {/* Detailed Price Breakdown */}
                   <div className="space-y-2.5 text-xs text-slate-600 border-b border-slate-100 pb-4">
@@ -1542,26 +1667,59 @@ function Cart() {
 
                     <div className="flex justify-between items-center">
                       <div>
-                        <span className="font-medium block">Shipping & Delivery</span>
-                        <span className="text-[10px] text-slate-400">
-                          {subtotal >= 5000
-                            ? "Free delivery applied"
-                            : "Standard delivery fee"}
+                        <span className="font-medium flex items-center gap-1.5">
+                          <span>Shipping Fee</span>
+                          <span className="text-[10px] bg-blue-100 text-blue-800 font-extrabold px-1.5 py-0.2 rounded">
+                            ILUMAA 3PL
+                          </span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 block">
+                          {pincodeValidation.courierInfo?.pricing
+                            ?.zoneDescription ||
+                            "Express ground & air transit fee"}
                         </span>
                       </div>
                       <span className="font-bold text-slate-900">
-                        {shipping === 0 ? (
-                          <span className="text-emerald-600 font-black">
-                            FREE
-                          </span>
-                        ) : (
-                          `₹${shipping}`
-                        )}
+                        {isShippingVerified ? `₹${shipping}` : "Pending PIN"}
                       </span>
                     </div>
 
+                    {pincodeValidation.courierInfo?.groups &&
+                      pincodeValidation.courierInfo.groups.length > 1 && (
+                        <div className="mt-1 bg-slate-50 border border-slate-200/60 rounded-lg p-2 space-y-1">
+                          <div className="text-[10px] font-bold text-slate-700 flex justify-between">
+                            <span>
+                              {pincodeValidation.courierInfo.groups.length}{" "}
+                              Fulfillment Packages
+                            </span>
+                            <span className="text-blue-600 font-medium">
+                              Independent AWBs
+                            </span>
+                          </div>
+                          {pincodeValidation.courierInfo.groups.map(
+                            (grp, idx) => (
+                              <div
+                                key={idx}
+                                className="flex justify-between items-center text-[10px] text-slate-500"
+                              >
+                                <span>
+                                  Package {idx + 1}:{" "}
+                                  {grp.warehouse?.city || "Warehouse"} (
+                                  {grp.itemsCount} items)
+                                </span>
+                                <span className="font-semibold text-slate-700">
+                                  ₹{grp.shippingFee}
+                                </span>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      )}
+
                     <div className="flex justify-between items-center pt-1 border-t border-dashed border-slate-100">
-                      <span className="font-medium text-slate-500">Taxable Net Amount</span>
+                      <span className="font-medium text-slate-500">
+                        Taxable Net Amount
+                      </span>
                       <span className="font-semibold text-slate-700">
                         ₹{taxableAmount.toLocaleString("en-IN")}
                       </span>
@@ -1618,7 +1776,124 @@ function Cart() {
                       </div>
                     )}
                   </div>
+                  {/* Delivery Pincode Bar with Shadowfax Live Verification */}
+                  <div className="space-y-2">
+                    <div className="bg-slate-50 p-2 sm:p-2.5 rounded-2xl border border-slate-200 shadow-2xs flex items-center gap-2 max-w-full sm:max-w-xs w-full">
+                      <MapPin
+                        size={16}
+                        className="text-[#2563eb] shrink-0 ml-1"
+                      />
+                      <span className="text-[11px] font-bold text-slate-600 shrink-0 hidden xs:inline">
+                        Delivery PIN:
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        placeholder="Enter 6-digit Pincode"
+                        value={shippingAddress.zip}
+                        onChange={(e) => {
+                          const zipVal = e.target.value.replace(/\D/g, "");
+                          setShippingAddress((prev) => ({
+                            ...prev,
+                            zip: zipVal,
+                          }));
+                        }}
+                        className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs outline-none focus:border-[#2563eb] font-bold text-slate-900"
+                      />
+                      {shippingAddress.zip?.length === 6 && (
+                        <div className="shrink-0 pr-1">
+                          {validatingPincode ? (
+                            <RefreshCw
+                              size={14}
+                              className="animate-spin text-blue-600"
+                            />
+                          ) : pincodeValidation.courierInfo?.serviceable ? (
+                            <CheckCircle2
+                              size={15}
+                              className="text-emerald-600"
+                            />
+                          ) : (
+                            <XCircle size={15} className="text-rose-600" />
+                          )}
+                        </div>
+                      )}
+                    </div>
 
+                    {/* Shadowfax Serviceability Status Box */}
+                    {shippingAddress.zip?.length === 6 ? (
+                      validatingPincode ? (
+                        <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60 flex items-center gap-2 text-xs text-blue-700">
+                          <RefreshCw
+                            size={13}
+                            className="animate-spin shrink-0 text-blue-600"
+                          />
+                          <span className="font-medium text-[11px]">
+                            Checking ILUMAA logistics serviceability for{" "}
+                            <strong>{shippingAddress.zip}</strong>...
+                          </span>
+                        </div>
+                      ) : pincodeValidation.courierInfo?.serviceable ? (
+                        <div className="p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 space-y-2 shadow-2xs">
+                          {/* <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 font-black text-xs text-emerald-800">
+                              <Truck size={14} className="text-emerald-600" />
+                              Shadowfax Express Available
+                            </span>
+                            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 shadow-3xs">
+                              ₹{shipping} Shipping Fee
+                            </span>
+                          </div>
+
+                          <div className="text-[11px] text-emerald-700 leading-tight">
+                            {pincodeValidation.courierInfo?.deliveryDate
+                              ? `Est. Delivery by ${pincodeValidation.courierInfo.deliveryDate} (${pincodeValidation.courierInfo.estimatedDays || 3} Days)`
+                              : pincodeValidation.courierInfo?.message || "Delivery available to your location"}
+                          </div>
+
+                          {/* Live 3PL Rate & Zone Breakdown */}
+                          {/* <div className="flex items-center justify-between pt-1 border-t border-emerald-200/80 text-[10px] text-emerald-800 font-semibold">
+                            <span>
+                              Network: {pincodeValidation.courierInfo?.pricing?.zoneDescription || "All-India Express"}
+                            </span>
+                            <span>
+                              Courier Fee: ₹{shipping}
+                            </span>
+                          </div> */}
+
+                          {pincodeValidation.courierInfo?.codAvailable && (
+                            <div className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1 pt-0.5">
+                              <Banknote size={11} /> Cash on Delivery (COD)
+                              supported
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 space-y-1 shadow-2xs">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 font-bold text-[11px] text-rose-700">
+                              <XCircle size={13} className="text-rose-600" />
+                              Service Unavailable
+                            </span>
+                            <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
+                              Not Serviceable
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-rose-600 leading-tight">
+                            {pincodeValidation.courierInfo?.message ||
+                              ` logistics does not deliver to PIN ${shippingAddress.zip}. Please enter a serviceable pincode.`}
+                          </p>
+                        </div>
+                      )
+                    ) : shippingAddress.zip?.length > 0 ? (
+                      <p className="text-[10px] text-slate-500 pl-1 font-medium">
+                        Enter full 6-digit PIN to check courier delivery.
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-slate-400 pl-1">
+                        Enter delivery pincode to check delivery speed.
+                      </p>
+                    )}
+                  </div>
                   {/* Total Amount */}
                   <div className="flex justify-between items-baseline text-base font-black text-slate-900">
                     <span>Total Amount</span>
@@ -1629,14 +1904,19 @@ function Cart() {
                   <button
                     onClick={handleProceedToCheckout}
                     disabled={
-                      !pincodeValidation.allAvailable || validatingPincode
+                      validatingPincode ||
+                      (shippingAddress.zip?.length === 6 &&
+                        !pincodeValidation.allAvailable)
                     }
                     className="w-full bg-[#2563eb] hover:bg-[#1d4ed8] active:scale-[0.99] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider transition shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     <span>
-                      {!pincodeValidation.allAvailable
-                        ? "Unavailable Items in Cart"
-                        : "Proceed to Checkout"}
+                      {validatingPincode
+                        ? "Checking  Delivery..."
+                        : shippingAddress.zip?.length === 6 &&
+                            !pincodeValidation.allAvailable
+                          ? "Pincode Not Serviceable via"
+                          : "Proceed to Checkout"}
                     </span>
                     <ArrowRight size={15} />
                   </button>
@@ -1661,10 +1941,10 @@ function Cart() {
                     ₹{total}
                   </span>
                 </div>
-                <div className="text-[10px] text-emerald-600 font-semibold truncate">
-                  {shipping === 0
-                    ? "✓ Free shipping included"
-                    : "+₹99 standard shipping"}
+                <div className="text-[10px] text-slate-500 font-semibold truncate">
+                  {isShippingVerified
+                    ? `+ ₹${shipping}  delivery`
+                    : "Shipping verified at PIN"}
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1679,11 +1959,20 @@ function Cart() {
                 <button
                   onClick={handleProceedToCheckout}
                   disabled={
-                    !pincodeValidation.allAvailable || validatingPincode
+                    validatingPincode ||
+                    (shippingAddress.zip?.length === 6 &&
+                      !pincodeValidation.allAvailable)
                   }
                   className="bg-[#2563eb] hover:bg-[#1d4ed8] active:scale-[0.98] text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                 >
-                  <span>Checkout</span>
+                  <span>
+                    {validatingPincode
+                      ? "Checking..."
+                      : shippingAddress.zip?.length === 6 &&
+                          !pincodeValidation.allAvailable
+                        ? "Unserviceable"
+                        : "Checkout"}
+                  </span>
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -1899,6 +2188,28 @@ function Cart() {
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs outline-none focus:bg-white focus:border-[#2563eb] font-black text-slate-900"
                         placeholder="e.g. 110001"
                       />
+                      {shippingAddress.zip?.length === 6 && (
+                        <div className="mt-1.5">
+                          {validatingPincode ? (
+                            <span className="text-[11px] text-blue-600 font-medium flex items-center gap-1">
+                              <RefreshCw size={11} className="animate-spin" />{" "}
+                              Verifying serviceability...
+                            </span>
+                          ) : pincodeValidation.courierInfo?.serviceable ? (
+                            <span className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
+                              <CheckCircle2 size={12} /> Shadowfax Express
+                              Serviceable (
+                              {pincodeValidation.courierInfo?.estimatedDays ||
+                                3}
+                              d)
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-rose-600 font-bold flex items-center gap-1">
+                              <XCircle size={12} /> Unserviceable
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1915,7 +2226,8 @@ function Cart() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs outline-none focus:bg-white focus:border-[#2563eb] text-slate-800 resize-none font-medium"
                     />
                     <p className="text-[10px] text-slate-400">
-                      This note will be printed on the invoice and displayed directly in the merchant & admin fulfillment dashboard.
+                      This note will be printed on the invoice and displayed
+                      directly in the merchant & admin fulfillment dashboard.
                     </p>
                   </div>
 
@@ -1926,42 +2238,13 @@ function Cart() {
                       <span>Payment Method</span>
                     </h3>
 
-                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
-                      {/* Cash on Delivery */}
-                      <label
-                        className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                          paymentMethod === "cod"
-                            ? "border-[#2563eb] bg-blue-50/50"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="cod"
-                          checked={paymentMethod === "cod"}
-                          onChange={() => setPaymentMethod("cod")}
-                          className="accent-[#2563eb] w-4 h-4 cursor-pointer"
-                        />
-                        <div className="flex items-center gap-2.5">
-                          <Banknote size={20} className="text-emerald-600" />
-                          <div>
-                            <span className="font-black text-xs text-slate-900 block">
-                              Cash on Delivery (COD)
-                            </span>
-                            <span className="text-[10px] text-slate-500">
-                              Pay cash at your doorstep
-                            </span>
-                          </div>
-                        </div>
-                      </label>
-
+                    <div className="grid sm:grid-cols-3 gap-3 pt-1">
                       {/* Online Razorpay */}
                       <label
-                        className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                        className={`flex items-center gap-2.5 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${
                           paymentMethod === "razorpay"
-                            ? "border-[#2563eb] bg-blue-50/50"
-                            : "border-slate-200 bg-white hover:border-slate-300"
+                            ? "border-[#2563eb] bg-blue-50/50 dark:bg-blue-950/20"
+                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300"
                         }`}
                       >
                         <input
@@ -1970,16 +2253,74 @@ function Cart() {
                           value="razorpay"
                           checked={paymentMethod === "razorpay"}
                           onChange={() => setPaymentMethod("razorpay")}
-                          className="accent-[#2563eb] w-4 h-4 cursor-pointer"
+                          className="accent-[#2563eb] w-4 h-4 cursor-pointer shrink-0"
                         />
-                        <div className="flex items-center gap-2.5">
-                          <CreditCard size={20} className="text-[#2563eb]" />
+                        <div className="flex items-center gap-2">
+                          <CreditCard size={18} className="text-[#2563eb] shrink-0" />
                           <div>
-                            <span className="font-black text-xs text-slate-900 block">
-                              Online Payment
+                            <span className="font-black text-xs text-slate-900 dark:text-white block">
+                              Razorpay
                             </span>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight">
                               UPI, Cards, NetBanking
+                            </span>
+                          </div>
+                        </div>
+                      </label>
+
+                      {/* Online Stripe */}
+                      <label
+                        className={`flex items-center gap-2.5 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${
+                          paymentMethod === "stripe"
+                            ? "border-[#6366f1] bg-indigo-50/50 dark:bg-indigo-950/20"
+                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="stripe"
+                          checked={paymentMethod === "stripe"}
+                          onChange={() => setPaymentMethod("stripe")}
+                          className="accent-[#6366f1] w-4 h-4 cursor-pointer shrink-0"
+                        />
+                        <div className="flex items-center gap-2">
+                          <Globe size={18} className="text-[#6366f1] shrink-0" />
+                          <div>
+                            <span className="font-black text-xs text-slate-900 dark:text-white block">
+                              Stripe Global
+                            </span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight">
+                              Debit/Credit Cards & Wallets
+                            </span>
+                          </div>
+                        </div>
+                      </label>
+
+                      {/* Cash on Delivery */}
+                      <label
+                        className={`flex items-center gap-2.5 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${
+                          paymentMethod === "cod"
+                            ? "border-[#2563eb] bg-blue-50/50 dark:bg-blue-950/20"
+                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="cod"
+                          checked={paymentMethod === "cod"}
+                          onChange={() => setPaymentMethod("cod")}
+                          className="accent-[#2563eb] w-4 h-4 cursor-pointer shrink-0"
+                        />
+                        <div className="flex items-center gap-2">
+                          <Banknote size={18} className="text-emerald-600 shrink-0" />
+                          <div>
+                            <span className="font-black text-xs text-slate-900 dark:text-white block">
+                              Cash on Delivery
+                            </span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight">
+                              Pay cash at doorstep
                             </span>
                           </div>
                         </div>
@@ -1989,13 +2330,17 @@ function Cart() {
 
                   <button
                     type="submit"
-                    disabled={placingOrder || !pincodeValidation.allAvailable}
+                    disabled={
+                      placingOrder ||
+                      validatingPincode ||
+                      !pincodeValidation.allAvailable
+                    }
                     className="w-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white py-4 rounded-2xl font-bold text-xs uppercase tracking-wider transition shadow-md disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed mt-4"
                   >
                     {placingOrder
                       ? "Processing Order..."
                       : !pincodeValidation.allAvailable
-                        ? "Cannot Place Order (Unavailable Products)"
+                        ? "Cannot Place Order (ILUMAA Unserviceable)"
                         : paymentMethod === "cod"
                           ? `Confirm & Place Order (₹${total})`
                           : `Pay & Place Order (₹${total})`}
@@ -2051,7 +2396,8 @@ function Cart() {
                             </div>
                             {!isAvail && (
                               <p className="text-[10px] text-rose-600 font-bold">
-                                Not deliverable to {shippingAddress.zip}
+                                Not deliverable via ILUMAA to{" "}
+                                {shippingAddress.zip}
                               </p>
                             )}
                           </div>
@@ -2086,15 +2432,16 @@ function Cart() {
                     )}
 
                     <div className="flex justify-between items-center">
-                      <span>Shipping Fee</span>
-                      <span className="font-bold text-slate-900">
-                        {shipping === 0 ? (
-                          <span className="text-emerald-600 font-bold">
-                            FREE
+                      <span className="flex items-center gap-1.5">
+                        <span>Shipping Fee</span>
+                        {pincodeValidation.courierInfo?.serviceable && (
+                          <span className="text-[10px] bg-blue-100 text-blue-800 font-extrabold px-1.5 py-0.2 rounded">
+                            ILUMAA Express
                           </span>
-                        ) : (
-                          `₹${shipping}`
                         )}
+                      </span>
+                      <span className="font-bold text-slate-900">
+                        ₹{shipping}
                       </span>
                     </div>
 
@@ -2137,7 +2484,8 @@ function Cart() {
                   Order Confirmed!
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                  Thank you for shopping with us! Your order has been placed successfully.
+                  Thank you for shopping with us! Your order has been placed
+                  successfully.
                 </p>
               </div>
 
@@ -2157,7 +2505,11 @@ function Cart() {
                     Order ID
                   </span>
                   <span className="font-mono font-bold text-xs text-slate-900 mt-0.5 block truncate">
-                    ORD-{new Date(createdOrder.createdAt || Date.now()).getFullYear()}-{createdOrder._id?.toString().slice(-4).toUpperCase()}
+                    ORD-
+                    {new Date(
+                      createdOrder.createdAt || Date.now(),
+                    ).getFullYear()}
+                    -{createdOrder._id?.toString().slice(-4).toUpperCase()}
                   </span>
                 </div>
                 <div>
@@ -2173,10 +2525,86 @@ function Cart() {
                     Grand Total
                   </span>
                   <span className="font-black text-xs text-slate-900 mt-0.5 block">
-                    ₹{(createdOrder.totalPrice || createdOrder.totalAmount || total).toLocaleString("en-IN")}
+                    ₹
+                    {(
+                      createdOrder.totalPrice ||
+                      createdOrder.totalAmount ||
+                      total
+                    ).toLocaleString("en-IN")}
                   </span>
                 </div>
               </div>
+
+              {/* Shadowfax Logistics & Tracking Card */}
+              {Boolean(
+                createdOrder.awbNumber ||
+                createdOrder.shipments?.[0]?.awb ||
+                createdOrder.trackingNumber ||
+                pincodeValidation.courierInfo,
+              ) && (
+                <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-slate-50 rounded-2xl p-4 sm:p-5 border border-blue-200/80 text-left space-y-3 shadow-2xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-blue-200/60 pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <Truck size={16} />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
+                          <span>ILUMAA Express Delivery</span>
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            AWB Allotted
+                          </span>
+                        </h4>
+                        <p className="text-[11px] text-slate-500">
+                          {pincodeValidation.courierInfo?.deliveryDate
+                            ? `Estimated Delivery: ${pincodeValidation.courierInfo.deliveryDate} (${pincodeValidation.courierInfo.estimatedDays || 3} business days)`
+                            : "Dispatched via ILUMAA logistics network"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Link
+                      to={`/track-order?id=${createdOrder.awbNumber || createdOrder._id}`}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
+                    >
+                      <Truck size={14} />
+                      <span>Track Order Live</span>
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="bg-white/80 p-2.5 rounded-xl border border-blue-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Courier Partner
+                      </span>
+                      <span className="font-bold text-slate-800 text-xs mt-0.5 block">
+                        ILUMAA Logistics
+                      </span>
+                    </div>
+
+                    <div className="bg-white/80 p-2.5 rounded-xl border border-blue-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        AWB Tracking Number
+                      </span>
+                      <span className="font-mono font-bold text-blue-700 text-xs mt-0.5 block truncate">
+                        {createdOrder.awbNumber ||
+                          createdOrder.shipments?.[0]?.awb ||
+                          `SFX${createdOrder._id?.toString().slice(-9).toUpperCase()}`}
+                      </span>
+                    </div>
+
+                    <div className="bg-white/80 p-2.5 rounded-xl border border-blue-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Delivery Destination
+                      </span>
+                      <span className="font-bold text-slate-800 text-xs mt-0.5 block truncate">
+                        {shippingAddress.city || "India"} - PIN{" "}
+                        {shippingAddress.zip}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Primary Actions */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
@@ -2196,10 +2624,19 @@ function Cart() {
           </div>
         )}
       </div>
+
+      {/* Stripe Payment Modal */}
+      <StripeCheckoutModal
+        isOpen={stripeModalOpen}
+        onClose={() => setStripeModalOpen(false)}
+        clientSecret={stripeClientSecret}
+        publishableKey={stripePublishableKey}
+        order={stripeOrder || createdOrder}
+        paymentId={stripePaymentId}
+        onSuccess={handleStripeSuccess}
+      />
     </div>
   );
 }
 
 export default Cart;
-
-

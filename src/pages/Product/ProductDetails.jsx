@@ -35,6 +35,8 @@ import {
   HelpCircle,
   ArrowRight,
   Scale,
+  RefreshCw,
+  Info,
 } from "lucide-react";
 import {
   getProductById,
@@ -52,7 +54,9 @@ import { toggleCompare } from "../../redux/reducers/compareReducer";
 import { DetailSkeleton } from "../../Components/Skeletons";
 import { getProductFlashDealStatus } from "../../api/flashDealService";
 import ProductCard from "../../Components/ProductCard";
+import { NEARBY_PRODUCTS, NEARBY_GIFTS } from "../../data/nearbyMockData";
 import toast from "react-hot-toast";
+import { BulkPurchaseSection } from "../../Components/B2B";
 
 const DEFAULT_POLICIES = [
   {
@@ -230,10 +234,41 @@ function ProductDetails() {
           getProductFlashDealStatus(id),
         ]);
 
-        const pData =
+        let pData =
           pRes.status === "fulfilled"
             ? pRes.value?.product || pRes.value?.data || pRes.value
             : null;
+
+        if (!pData) {
+          const fallbackMock = [...NEARBY_PRODUCTS, ...NEARBY_GIFTS].find(
+            (p) => String(p.id) === String(id) || String(p._id) === String(id),
+          );
+          if (fallbackMock) {
+            pData = {
+              _id: fallbackMock.id,
+              id: fallbackMock.id,
+              name: fallbackMock.name || fallbackMock.title,
+              price: fallbackMock.price,
+              originalPrice:
+                fallbackMock.originalPrice ||
+                Math.round(fallbackMock.price * 1.25),
+              images: [{ url: fallbackMock.image }],
+              category: { name: fallbackMock.category, _id: "cat_mock" },
+              description: `Authentic local product from ${fallbackMock.businessName}. Available for local pickup or fast courier delivery in ${fallbackMock.area}, ${fallbackMock.city}. Handcrafted and sourced locally.`,
+              business: {
+                _id: fallbackMock.businessId || "business-001",
+                name: fallbackMock.businessName,
+                address: `${fallbackMock.area}, ${fallbackMock.city}`,
+                city: fallbackMock.city,
+                pincode: fallbackMock.pincode,
+              },
+              stock: 25,
+              isDemo: true,
+              rating: 4.8,
+              numReviews: 19,
+            };
+          }
+        }
 
         const fetchedPolicies =
           pRes.status === "fulfilled" &&
@@ -426,7 +461,10 @@ function ProductDetails() {
           compareAtPrice: effectiveCompareAtPrice,
           image: selectedImage || displayProduct.images?.[0]?.url,
           category: displayProduct.category,
-          categoryTax: typeof displayProduct.category === "object" ? (displayProduct.category?.tax ?? 0) : 0,
+          categoryTax:
+            typeof displayProduct.category === "object"
+              ? (displayProduct.category?.tax ?? 0)
+              : 0,
           source: "studio",
           selectedVariant: activeVariant
             ? {
@@ -490,7 +528,7 @@ function ProductDetails() {
         badge:
           displayProduct.badge ||
           (displayProduct.isFlashDeal ? "Flash Deal" : null),
-      })
+      }),
     );
   };
 
@@ -507,19 +545,30 @@ function ProductDetails() {
     try {
       setCheckingPincode(true);
       setPincodeMsg(null);
+      const businessId =
+        displayProduct?.business?._id || displayProduct?.business || null;
+      const vendorId =
+        displayProduct?.vendor?._id || displayProduct?.vendor || null;
       const res = await checkCustomerDelivery({
         productId: displayProduct._id,
+        businessId,
+        vendorId,
         pincode: pincode.trim(),
       });
-      if (res?.deliverable) {
+      const isAvailable = Boolean(res?.available ?? res?.deliverable);
+      if (isAvailable) {
         setPincodeMsg({
           success: true,
-          text: `Delivery available for ${pincode}! Estimated delivery in 3-5 business days.`,
+          text:
+            res?.message ||
+            `Delivery available for ${pincode}! Estimated delivery in ${res?.estimatedDeliveryDays || "3-5"} business days.`,
         });
       } else {
         setPincodeMsg({
           success: false,
-          text: `Sorry, this item is currently not deliverable to ${pincode}.`,
+          text:
+            res?.message ||
+            `Sorry, this item is currently not deliverable to ${pincode}.`,
         });
       }
     } catch {
@@ -589,7 +638,7 @@ function ProductDetails() {
                 src={
                   selectedImage ||
                   displayProduct.images?.[0]?.url ||
-                  "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=600"
+                  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT0E0BNvQPwouv9sUatAHO5KQSc0BlsPlC39MhTBsgCmnyK6hIH6P1OBSeV&s=10"
                 }
                 alt={displayProduct.name}
                 className="w-full h-full object-contain hover:scale-105 transition-transform duration-300"
@@ -671,6 +720,65 @@ function ProductDetails() {
                 <span className="text-3xl font-black text-[#2563eb]">
                   ₹{effectivePrice.toLocaleString()}
                 </span>
+
+                {/* Multi Currency Selector */}
+                <select
+                  className="text-xs text-slate-500 border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
+                  defaultValue="INR"
+                >
+                  <option value="INR">INR - Indian Rupee (₹)</option>
+                  <option value="USD">USD - US Dollar ($)</option>
+                  <option value="EUR">EUR - Euro (€)</option>
+                  <option value="GBP">GBP - British Pound (£)</option>
+                  <option value="AED">AED - UAE Dirham (د.إ)</option>
+                  <option value="AUD">AUD - Australian Dollar (A$)</option>
+                  <option value="CAD">CAD - Canadian Dollar (C$)</option>
+                  <option value="CHF">CHF - Swiss Franc</option>
+                  <option value="CNY">CNY - Chinese Yuan (¥)</option>
+                  <option value="JPY">JPY - Japanese Yen (¥)</option>
+                  <option value="SGD">SGD - Singapore Dollar (S$)</option>
+                  <option value="HKD">HKD - Hong Kong Dollar (HK$)</option>
+                  <option value="NZD">NZD - New Zealand Dollar (NZ$)</option>
+                  <option value="SAR">SAR - Saudi Riyal (﷼)</option>
+                  <option value="QAR">QAR - Qatari Riyal</option>
+                  <option value="KWD">KWD - Kuwaiti Dinar</option>
+                  <option value="BHD">BHD - Bahraini Dinar</option>
+                  <option value="OMR">OMR - Omani Rial</option>
+                  <option value="MYR">MYR - Malaysian Ringgit (RM)</option>
+                  <option value="THB">THB - Thai Baht (฿)</option>
+                  <option value="IDR">IDR - Indonesian Rupiah (Rp)</option>
+                  <option value="PHP">PHP - Philippine Peso (₱)</option>
+                  <option value="KRW">KRW - South Korean Won (₩)</option>
+                  <option value="TWD">TWD - Taiwan Dollar (NT$)</option>
+                  <option value="BDT">BDT - Bangladeshi Taka (৳)</option>
+                  <option value="PKR">PKR - Pakistani Rupee (₨)</option>
+                  <option value="LKR">LKR - Sri Lankan Rupee (Rs)</option>
+                  <option value="NPR">NPR - Nepalese Rupee (Rs)</option>
+                  <option value="ZAR">ZAR - South African Rand (R)</option>
+                  <option value="NGN">NGN - Nigerian Naira (₦)</option>
+                  <option value="KES">KES - Kenyan Shilling</option>
+                  <option value="EGP">EGP - Egyptian Pound (£)</option>
+                  <option value="MAD">MAD - Moroccan Dirham</option>
+                  <option value="TRY">TRY - Turkish Lira (₺)</option>
+                  <option value="RUB">RUB - Russian Ruble (₽)</option>
+                  <option value="UAH">UAH - Ukrainian Hryvnia (₴)</option>
+                  <option value="PLN">PLN - Polish Zloty (zł)</option>
+                  <option value="SEK">SEK - Swedish Krona</option>
+                  <option value="NOK">NOK - Norwegian Krone</option>
+                  <option value="DKK">DKK - Danish Krone</option>
+                  <option value="CZK">CZK - Czech Koruna</option>
+                  <option value="HUF">HUF - Hungarian Forint</option>
+                  <option value="RON">RON - Romanian Leu</option>
+                  <option value="BGN">BGN - Bulgarian Lev</option>
+                  <option value="ILS">ILS - Israeli New Shekel (₪)</option>
+                  <option value="MXN">MXN - Mexican Peso ($)</option>
+                  <option value="BRL">BRL - Brazilian Real (R$)</option>
+                  <option value="ARS">ARS - Argentine Peso ($)</option>
+                  <option value="CLP">CLP - Chilean Peso ($)</option>
+                  <option value="COP">COP - Colombian Peso ($)</option>
+                  <option value="PEN">PEN - Peruvian Sol (S/)</option>
+                </select>
+
                 {effectiveCompareAtPrice &&
                   effectiveCompareAtPrice > effectivePrice && (
                     <span className="text-sm text-slate-400 line-through">
@@ -685,12 +793,19 @@ function ProductDetails() {
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 mt-2">
                 <span className="text-xs font-semibold text-slate-600">
-                  Category Tax Rate ({typeof displayProduct.category === "object" ? displayProduct.category?.name : displayProduct.category || "Category"}):
+                  Category Tax Rate (
+                  {typeof displayProduct.category === "object"
+                    ? displayProduct.category?.name
+                    : displayProduct.category || "Category"}
+                  ):
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200/80 font-black text-xs">
-                  {typeof displayProduct.category === "object" && displayProduct.category?.tax !== undefined && displayProduct.category?.tax !== null
+                  {typeof displayProduct.category === "object" &&
+                  displayProduct.category?.tax !== undefined &&
+                  displayProduct.category?.tax !== null
                     ? `${displayProduct.category.tax}% GST`
-                    : displayProduct.categoryTax !== undefined && displayProduct.categoryTax !== null
+                    : displayProduct.categoryTax !== undefined &&
+                        displayProduct.categoryTax !== null
                       ? `${displayProduct.categoryTax}% GST`
                       : "0% GST"}
                 </span>
@@ -804,7 +919,11 @@ function ProductDetails() {
             >
               {isCompared ? (
                 <>
-                  <Check size={16} className="text-[#2563eb]" strokeWidth={2.5} />
+                  <Check
+                    size={16}
+                    className="text-[#2563eb]"
+                    strokeWidth={2.5}
+                  />
                   <span>✓ Added to Compare</span>
                 </>
               ) : (
@@ -814,51 +933,6 @@ function ProductDetails() {
                 </>
               )}
             </button>
-
-            {/* Business Policy Summary Highlights Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center gap-2">
-                <Truck size={18} className="text-[#2563eb] shrink-0" />
-                <div>
-                  <h4 className="text-[11px] font-black text-slate-900">
-                    Fast Shipping
-                  </h4>
-                  <p className="text-[9px] text-slate-500">3-5 Days Delivery</p>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center gap-2">
-                <RotateCcw size={18} className="text-[#2563eb] shrink-0" />
-                <div>
-                  <h4 className="text-[11px] font-black text-slate-900">
-                    7 Days Return
-                  </h4>
-                  <p className="text-[9px] text-slate-500">Easy Replacement</p>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[#2563eb] shrink-0" />
-                <div>
-                  <h4 className="text-[11px] font-black text-slate-900">
-                    100% Quality
-                  </h4>
-                  <p className="text-[9px] text-slate-500">
-                    Authentic Certified
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center gap-2">
-                <Lock size={18} className="text-[#2563eb] shrink-0" />
-                <div>
-                  <h4 className="text-[11px] font-black text-slate-900">
-                    Secure Pay
-                  </h4>
-                  <p className="text-[9px] text-slate-500">256-bit Encrypted</p>
-                </div>
-              </div>
-            </div>
 
             {/* Delivery Pincode Availability Check */}
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
@@ -1482,6 +1556,49 @@ function ProductDetails() {
             </div>
           )}
         </div>
+
+        {/* Production-Grade B2B Bulk Purchase & RFQ Section (Shown when allowed in DB) */}
+        {Boolean(
+          displayProduct?.bulkPurchasing?.enabled ||
+          displayProduct?.bulkPurchasing?.purchaseType === "Bulk" ||
+          displayProduct?.bulkPurchasing?.purchaseType === "Hybrid" ||
+          displayProduct?.bulkPurchasing?.purchaseType === "RFQ" ||
+          displayProduct?.allowBulkPurchasing ||
+          displayProduct?.isBulkAllowed,
+        ) && (
+          <BulkPurchaseSection
+            product={displayProduct}
+            basePrice={effectivePrice}
+            onAddToCart={({ product: bulkProd, quantity: bulkQuantity }) => {
+              dispatch(
+                addToCart({
+                  product: {
+                    _id: bulkProd._id,
+                    name: bulkProd.name,
+                    price: bulkProd.price,
+                    originalPrice: bulkProd.originalPrice,
+                    image: selectedImage || displayProduct.images?.[0]?.url,
+                    category: displayProduct.category,
+                    categoryTax:
+                      typeof displayProduct.category === "object"
+                        ? (displayProduct.category?.tax ?? 0)
+                        : 0,
+                    source: "studio",
+                    selectedVariant: activeVariant
+                      ? {
+                          sku: activeVariant.sku,
+                          optionValues: activeVariant.optionValues,
+                          price: activeVariant.price,
+                        }
+                      : null,
+                  },
+                  quantity: bulkQuantity,
+                }),
+              );
+            }}
+            className="mt-6"
+          />
+        )}
 
         {/* Recommendations / Related Products Section */}
         <section className="space-y-6 pt-4">
