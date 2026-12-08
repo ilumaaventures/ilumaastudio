@@ -99,3 +99,15 @@ export const sendOTP = async (name, email, purpose = "business_registration") =>
   }
 };
 
+export const verifyDistributorReferral = async (code) => {
+  const response = await baseApi.get(
+    `/distributors/verify-referral/${encodeURIComponent(String(code || "").trim().toUpperCase())}`,
+  );
+  return response.data;
+};
+
+export const registerDistributor = async (payload) => {
+  const response = await baseApi.post("/distributors/register", payload);
+  return response.data;
+};
+

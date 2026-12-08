@@ -699,12 +699,12 @@ export default function BusinessStoreListing() {
     }
 
     const targetId = store._id || store.id;
-
-    if (isServiceCategory(store)) {
-      navigate(`/services?businessId=${encodeURIComponent(targetId)}`);
-    } else {
-      navigate(`/shop?businessId=${encodeURIComponent(targetId)}`);
-    }
+    navigate(`/store/${encodeURIComponent(targetId)}`);
+    // if (isServiceCategory(store)) {
+    //   navigate(`/services?businessId=${encodeURIComponent(targetId)}`);
+    // } else {
+    //   navigate(`/shop?businessId=${encodeURIComponent(targetId)}`);
+    // }
   };
 
   return (
@@ -1295,9 +1295,7 @@ export default function BusinessStoreListing() {
                           className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-50 dark:bg-slate-800/80 px-3.5 py-2.5 text-xs font-bold text-[#2563eb] hover:bg-blue-600 hover:text-white dark:hover:bg-[#2563eb] dark:hover:text-white transition-all cursor-pointer shadow-2xs"
                         >
                           <span>
-                            {isServiceCategory(store)
-                              ? "Explore Services"
-                              : "Explore Products"}
+                            {isServiceCategory(store) ? "Explore" : "Explore"}
                           </span>
                           <ArrowRight size={14} />
                         </button>

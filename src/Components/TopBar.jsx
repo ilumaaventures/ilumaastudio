@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { ChevronDown, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { getActiveAnnouncements } from "../api/announcementService";
+import BecomePartnerModal from "./modals/BecomePartnerModal";
+import { useCurrency } from "../context/CurrencyContext";
 
 function TopBar() {
   const [announcements, setAnnouncements] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+  const { currency, setCurrency, supportedCurrencies, ratesLoading } =
+    useCurrency();
 
   // Fetch announcements
   useEffect(() => {
@@ -62,12 +67,13 @@ function TopBar() {
 
           <span className="text-slate-600">|</span>
 
-          <a
-            href="/businessRegistration"
-            className="hover:text-white transition-colors"
+          <button
+            type="button"
+            onClick={() => setPartnerModalOpen(true)}
+            className="hover:text-white transition-colors cursor-pointer"
           >
-            Sell on ILUMAAStudio
-          </a>
+            Become a Partner
+          </button>
 
           <span className="text-slate-600">|</span>
           <a
@@ -85,8 +91,35 @@ function TopBar() {
           >
             Store Template
           </a>
+
+          <span className="text-slate-600">|</span>
+          {/* Global Currency Selector */}
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Select global platform currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              disabled={ratesLoading && currency === "INR" ? false : false}
+              className="bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2 py-0.5 text-[11px] font-semibold outline-none hover:border-slate-500 focus:border-blue-400 transition cursor-pointer"
+            >
+              {supportedCurrencies.map((item) => (
+                <option
+                  key={item.code}
+                  value={item.code}
+                  className="bg-slate-900 text-white"
+                >
+                  {item.code} ({item.symbol})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
+
+      <BecomePartnerModal
+        open={partnerModalOpen}
+        onClose={() => setPartnerModalOpen(false)}
+      />
     </div>
   );
 }

@@ -55,11 +55,13 @@ import toast from "react-hot-toast";
 import { playOrderConfirmedSound } from "../../utils/soundEffects";
 import ProductCard from "../../Components/ProductCard";
 import { ProductGridSkeleton } from "../../Components/Skeletons";
+import { useCurrency } from "../../context/CurrencyContext";
 
 function Cart() {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { formatPrice } = useCurrency();
 
   const { cartItems } = useSelector((state) => state.cart || { cartItems: [] });
   const { isAuthenticated, user } = useSelector((state) => state.auth);
@@ -1415,16 +1417,16 @@ function Cart() {
                               {/* Unit Price & Tax */}
                               <div className="flex flex-wrap items-center gap-2 mt-1.5">
                                 <span className="text-sm sm:text-base font-black text-slate-900">
-                                  ₹{item.price}
+                                  {formatPrice(item.price)}
                                 </span>
                                 {item.originalPrice &&
                                   item.originalPrice > item.price && (
                                     <span className="text-xs text-slate-400 line-through">
-                                      ₹{item.originalPrice}
+                                      {formatPrice(item.originalPrice)}
                                     </span>
                                   )}
                                 <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                                  Tax ({itemTaxRate}% GST): +₹{itemTaxAmt}
+                                  Tax ({itemTaxRate}% GST): +{formatPrice(itemTaxAmt)}
                                 </span>
                               </div>
                             </div>
@@ -1479,7 +1481,7 @@ function Cart() {
                                   Subtotal
                                 </span>
                                 <span className="text-xs sm:text-sm font-black text-slate-900">
-                                  ₹{item.price * item.quantity}
+                                  {formatPrice(item.price * item.quantity)}
                                 </span>
                               </div>
                             </div>
@@ -1647,21 +1649,21 @@ function Cart() {
                     <div className="flex justify-between items-center">
                       <span className="font-medium">Items Subtotal</span>
                       <span className="font-bold text-slate-900">
-                        ₹{subtotal.toLocaleString("en-IN")}
+                        {formatPrice(subtotal)}
                       </span>
                     </div>
 
                     {productSavings > 0 && (
                       <div className="flex justify-between items-center text-emerald-600 font-semibold">
                         <span>Product Discount (MRP Savings)</span>
-                        <span>-₹{productSavings.toLocaleString("en-IN")}</span>
+                        <span>-{formatPrice(productSavings)}</span>
                       </div>
                     )}
 
                     {discountAmount > 0 && (
                       <div className="flex justify-between items-center text-emerald-600 font-bold">
                         <span>Coupon Discount ({appliedCouponCode})</span>
-                        <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+                        <span>-{formatPrice(discountAmount)}</span>
                       </div>
                     )}
 
@@ -1680,7 +1682,7 @@ function Cart() {
                         </span>
                       </div>
                       <span className="font-bold text-slate-900">
-                        {isShippingVerified ? `₹${shipping}` : "Pending PIN"}
+                        {isShippingVerified ? formatPrice(shipping) : "Pending PIN"}
                       </span>
                     </div>
 
@@ -1708,7 +1710,7 @@ function Cart() {
                                   {grp.itemsCount} items)
                                 </span>
                                 <span className="font-semibold text-slate-700">
-                                  ₹{grp.shippingFee}
+                                  {formatPrice(grp.shippingFee)}
                                 </span>
                               </div>
                             ),
@@ -1721,7 +1723,7 @@ function Cart() {
                         Taxable Net Amount
                       </span>
                       <span className="font-semibold text-slate-700">
-                        ₹{taxableAmount.toLocaleString("en-IN")}
+                        {formatPrice(taxableAmount)}
                       </span>
                     </div>
 
@@ -1733,7 +1735,7 @@ function Cart() {
                         </span>
                       </div>
                       <span className="font-bold text-slate-900">
-                        ₹{tax.toLocaleString("en-IN")}
+                        {formatPrice(tax)}
                       </span>
                     </div>
                   </div>
@@ -1897,7 +1899,7 @@ function Cart() {
                   {/* Total Amount */}
                   <div className="flex justify-between items-baseline text-base font-black text-slate-900">
                     <span>Total Amount</span>
-                    <span className="text-xl text-[#2563eb]">₹{total}</span>
+                    <span className="text-xl text-[#2563eb]">{formatPrice(total)}</span>
                   </div>
 
                   {/* Desktop Checkout Button */}
@@ -1938,12 +1940,12 @@ function Cart() {
                     Total
                   </span>
                   <span className="text-lg font-black text-slate-900">
-                    ₹{total}
+                    {formatPrice(total)}
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 font-semibold truncate">
                   {isShippingVerified
-                    ? `+ ₹${shipping}  delivery`
+                    ? `+ ${formatPrice(shipping)} delivery`
                     : "Shipping verified at PIN"}
                 </div>
               </div>
@@ -2342,8 +2344,8 @@ function Cart() {
                       : !pincodeValidation.allAvailable
                         ? "Cannot Place Order (ILUMAA Unserviceable)"
                         : paymentMethod === "cod"
-                          ? `Confirm & Place Order (₹${total})`
-                          : `Pay & Place Order (₹${total})`}
+                          ? `Confirm & Place Order (${formatPrice(total)})`
+                          : `Pay & Place Order (${formatPrice(total)})`}
                   </button>
                 </form>
               </div>
@@ -2378,7 +2380,7 @@ function Cart() {
                             </h4>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <p className="text-[11px] text-slate-500">
-                                Qty: {item.quantity} × ₹{item.price}
+                                Qty: {item.quantity} × {formatPrice(item.price)}
                               </p>
                               <span
                                 className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
@@ -2402,7 +2404,7 @@ function Cart() {
                             )}
                           </div>
                           <span className="font-bold text-xs text-slate-900 shrink-0">
-                            ₹{item.price * item.quantity}
+                            {formatPrice(item.price * item.quantity)}
                           </span>
                         </div>
                       );
@@ -2413,21 +2415,21 @@ function Cart() {
                     <div className="flex justify-between items-center">
                       <span>Subtotal</span>
                       <span className="font-bold text-slate-900">
-                        ₹{subtotal.toLocaleString("en-IN")}
+                        {formatPrice(subtotal)}
                       </span>
                     </div>
 
                     {productSavings > 0 && (
                       <div className="flex justify-between items-center text-emerald-600 font-semibold">
                         <span>Product Discount</span>
-                        <span>-₹{productSavings.toLocaleString("en-IN")}</span>
+                        <span>-{formatPrice(productSavings)}</span>
                       </div>
                     )}
 
                     {discountAmount > 0 && (
                       <div className="flex justify-between items-center text-emerald-600 font-bold">
                         <span>Coupon Discount ({appliedCouponCode})</span>
-                        <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+                        <span>-{formatPrice(discountAmount)}</span>
                       </div>
                     )}
 
@@ -2441,28 +2443,28 @@ function Cart() {
                         )}
                       </span>
                       <span className="font-bold text-slate-900">
-                        ₹{shipping}
+                        {formatPrice(shipping)}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center pt-1 border-t border-dashed border-slate-100">
                       <span className="text-slate-500">Taxable Amount</span>
                       <span className="font-semibold text-slate-700">
-                        ₹{taxableAmount.toLocaleString("en-IN")}
+                        {formatPrice(taxableAmount)}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center">
                       <span>GST / Taxes</span>
                       <span className="font-bold text-slate-900">
-                        ₹{tax.toLocaleString("en-IN")}
+                        {formatPrice(tax)}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-baseline text-base font-black text-slate-900 border-t border-slate-200 pt-3">
                       <span>Grand Total</span>
                       <span className="text-xl text-[#2563eb]">
-                        ₹{total.toLocaleString("en-IN")}
+                        {formatPrice(total)}
                       </span>
                     </div>
                   </div>

@@ -16,6 +16,7 @@ import { addToCart, removeFromCart } from "../redux/reducers/cartReducer";
 import { toggleWishlist } from "../redux/reducers/wishlistReducer";
 import { toggleCompare } from "../redux/reducers/compareReducer";
 import toast from "react-hot-toast";
+import { useCurrency } from "../context/CurrencyContext";
 
 /**
  * Universal ProductCard Component for ILumaaStudio
@@ -39,6 +40,7 @@ export default function ProductCard({
   );
 
   const [copiedLink, setCopiedLink] = useState(false);
+  const { formatPrice } = useCurrency();
 
   if (!product) return null;
 
@@ -511,14 +513,14 @@ export default function ProductCard({
           </span>
         </div>
 
-        {/* Price & Discount Row: ₹3,299  ₹4,499  27% OFF */}
+        {/* Price & Discount Row */}
         <div className="flex items-baseline gap-2 pt-1 pb-2 flex-wrap">
           <span className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-            ₹{displayPrice.toLocaleString("en-IN")}
+            {formatPrice(displayPrice)}
           </span>
           {displayOriginalPrice && (
             <span className="text-xs text-slate-400 line-through">
-              ₹{displayOriginalPrice.toLocaleString("en-IN")}
+              {formatPrice(displayOriginalPrice)}
             </span>
           )}
           {discountPercent > 0 && (

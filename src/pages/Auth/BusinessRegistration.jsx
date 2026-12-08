@@ -26,6 +26,7 @@ import {
   KeyRound,
   Boxes,
   CalendarCheck,
+  UserPlus,
   ShoppingBag,
 } from "lucide-react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
@@ -1013,10 +1014,38 @@ export default function BusinessRegistration() {
                     </p>
                   </div>
                 </div>
+
+                {/* Distributor join */}
+                <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mt-0.5 rounded-lg bg-violet-50 p-2 text-violet-600">
+                    <Users size={18} />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      Distributor & Vendor Network
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Invite distributors and vendors to join your commerce
+                      network with automated onboarding and KYC verification.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              {/* Distributor Registration link*/}
+              <div className="flex items-center gap-3 text-xs text-slate-600 mb-2">
+                <UserPlus size={16} className="text-[#C9956C]" />
+                <span>
+                  Interested in joining our distributor network?{" "}
+                  <strong className="text-slate-900">
+                    <Link to="/distributorRegistration">
+                      Become a Distributor
+                    </Link>
+                  </strong>
+                </span>
+              </div>
               <div className="flex items-center gap-3 text-xs text-slate-600">
                 <HelpCircle size={16} className="text-[#C9956C]" />
                 <span>

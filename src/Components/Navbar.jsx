@@ -32,6 +32,7 @@ import {
 import { useSelector, useDispatch } from "react-redux";
 import { logoutUser } from "../redux/actions/authActions";
 import TopBar from "./TopBar";
+import BecomePartnerModal from "./modals/BecomePartnerModal";
 import { fetchCategories } from "../api/categoryService";
 import {
   setSelectedBusinessCategory,
@@ -87,6 +88,7 @@ function Navbar() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const dispatch = useDispatch();
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -1068,14 +1070,17 @@ function Navbar() {
                     <Building2 size={16} className="text-[#2563eb]" />
                     <span>All Stores</span>
                   </Link>
-                  <Link
-                    to="/businessRegistration"
-                    onClick={() => setMobileMenu(false)}
-                    className="flex items-center gap-2 p-2.5 bg-slate-50 hover:bg-blue-50 rounded-xl font-bold text-slate-800 hover:text-[#2563eb] transition-colors border border-slate-100"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenu(false);
+                      setPartnerModalOpen(true);
+                    }}
+                    className="flex items-center gap-2 p-2.5 bg-slate-50 hover:bg-blue-50 rounded-xl font-bold text-slate-800 hover:text-[#2563eb] transition-colors border border-slate-100 w-full text-left cursor-pointer"
                   >
                     <Package size={16} className="text-emerald-600" />
-                    <span>Register Business</span>
-                  </Link>
+                    <span>Become a Partner</span>
+                  </button>
                   <Link
                     to="/business-pricing"
                     onClick={() => setMobileMenu(false)}
@@ -1133,6 +1138,10 @@ function Navbar() {
           </div>
         </div>
       )}
+      <BecomePartnerModal
+        open={partnerModalOpen}
+        onClose={() => setPartnerModalOpen(false)}
+      />
     </header>
   );
 }

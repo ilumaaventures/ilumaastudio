@@ -63,6 +63,7 @@ import {
 import ScrollToTop from "./Components/ScrollToTop";
 
 import BusinessStoreListing from "./pages/BusinessStore/BusinessStoreListing";
+import BusinessStoreDetails from "./pages/BusinessStore/BusinessStoreDetails";
 import ProductListing from "./pages/Product/ProductListing";
 import ServiceListing from "./pages/Services/ServiceListing";
 import HelpCenter from "./pages/Help/HelpCenter";
@@ -89,7 +90,8 @@ import SlugStorefrontPage from "./pages/Store/SlugStorefrontPage";
 import { fetchCart } from "./redux/reducers/cartReducer";
 import { fetchWishlist } from "./redux/reducers/wishlistReducer";
 import { getTenantSubdomain } from "./utils/tenant";
-
+import DistributorRegistration from "./pages/Auth/DistributorRegistration";
+import DistributorProductPrice from "./pages/Product/DistributorProductPrice";
 function App() {
   const dispatch = useDispatch();
   const {
@@ -173,10 +175,7 @@ function App() {
               path="product/:id"
               element={<StoreProductDetailsDispatcher />}
             />
-            <Route
-              path="products/:id"
-              element={<StoreProductDetailsDispatcher />}
-            />
+
             <Route path="about" element={<StoreAboutDispatcher />} />
             <Route path="contact" element={<StoreContactDispatcher />} />
             <Route
@@ -208,7 +207,10 @@ function App() {
             <Route path="wishlist" element={<Wishlist />} />
             <Route path="compare" element={<ComparePage />} />
             <Route path="explore-nearby" element={<ExploreNearby />} />
-            <Route path="explore-nearby/:id" element={<ExploreNearbyDetail />} />
+            <Route
+              path="explore-nearby/:id"
+              element={<ExploreNearbyDetail />}
+            />
           </Route>
         ) : (
           /* Marketplace Branch: Root is the Public Marketplace Home */
@@ -220,7 +222,10 @@ function App() {
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/shop" element={<Shop />} />
             <Route path="/explore-nearby" element={<ExploreNearby />} />
-            <Route path="/explore-nearby/:id" element={<ExploreNearbyDetail />} />
+            <Route
+              path="/explore-nearby/:id"
+              element={<ExploreNearbyDetail />}
+            />
             <Route path="/cart" element={<Cart />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/services" element={<Services />} />
@@ -244,8 +249,14 @@ function App() {
             <Route path="/cookie-policy" element={<CookiePolicy />} />
             <Route path="/cookies-policy" element={<CookiePolicy />} />
             <Route path="/accessibility" element={<AccessibilityPolicy />} />
-            <Route path="/accessibility-statement" element={<AccessibilityPolicy />} />
-            <Route path="/accessibility-policy" element={<AccessibilityPolicy />} />
+            <Route
+              path="/accessibility-statement"
+              element={<AccessibilityPolicy />}
+            />
+            <Route
+              path="/accessibility-policy"
+              element={<AccessibilityPolicy />}
+            />
             <Route path="/contact" element={<ContactUs />} />
             <Route path="/contact-us" element={<ContactUs />} />
             <Route path="/shipping" element={<ShippingInfo />} />
@@ -272,8 +283,17 @@ function App() {
               path="/businessRegistration"
               element={<BusinessRegistration />}
             />
+            <Route
+              path="/distributorRegistration"
+              element={<DistributorRegistration />}
+            />
+            <Route
+              path="/product/:id/distributor-price"
+              element={<DistributorProductPrice />}
+            />
             <Route path="/business-pricing" element={<BusinessPricing />} />
             <Route path="/store" element={<BusinessStoreListing />} />
+            <Route path="/store/:id" element={<BusinessStoreDetails />} />
             <Route path="/productlisting" element={<ProductListing />} />
             <Route path="/servicelisting" element={<ServiceListing />} />
           </Route>

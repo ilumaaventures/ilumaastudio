@@ -5,9 +5,11 @@ import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart } from "../../redux/reducers/cartReducer";
 import toast from "react-hot-toast";
 import { useStore } from "../../pages/Store/StoreContext";
+import { useCurrency } from "../../context/CurrencyContext";
 
 export default function ProductCard({ product, theme = null }) {
   const dispatch = useDispatch();
+  const { formatPrice } = useCurrency();
   const { business, storeHomePath } = useStore();
   const basePath =
     storeHomePath ||
@@ -232,18 +234,18 @@ export default function ProductCard({ product, theme = null }) {
                         const minPrice = Math.min(...prices);
                         const maxPrice = Math.max(...prices);
                         if (minPrice === maxPrice) {
-                          return `₹${minPrice.toLocaleString("en-IN")}`;
+                          return formatPrice(minPrice);
                         }
-                        return `₹${minPrice.toLocaleString("en-IN")} - ₹${maxPrice.toLocaleString("en-IN")}`;
+                        return `${formatPrice(minPrice)} - ${formatPrice(maxPrice)}`;
                       }
-                      return `₹${Number(product.price).toLocaleString("en-IN")}`;
+                      return formatPrice(Number(product.price));
                     })()
-                  : `₹${Number(product.price || 0).toLocaleString("en-IN")}`}
+                  : formatPrice(Number(product.price || 0))}
               </span>
 
               {product.compareAtPrice > product.price && (
                 <span className="text-xs text-slate-400 font-medium line-through">
-                  ₹{Number(product.compareAtPrice).toLocaleString("en-IN")}
+                  {formatPrice(Number(product.compareAtPrice))}
                 </span>
               )}
             </div>
