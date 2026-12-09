@@ -11,6 +11,7 @@ import {
 import { getallProducts } from "../../../api/productService";
 import { ProductGridSkeleton } from "../../../Components/Skeletons";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 
 export default function NewArrivalsSection() {
   const [newArrivals, setNewArrivals] = useState([]);
@@ -178,10 +179,11 @@ export default function NewArrivalsSection() {
       {loading ? (
         <ProductGridSkeleton count={6} />
       ) : (
-        <div
-          ref={scrollRef}
+        <CarouselRow
+          externalRef={scrollRef}
           onScroll={checkScroll}
-          className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+          ariaLabel="New Arrivals"
+          trackClassName="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 pt-1 px-1"
         >
           {newArrivals.map((prod) => (
             <ProductCard
@@ -193,7 +195,7 @@ export default function NewArrivalsSection() {
               isCarousel={true}
             />
           ))}
-        </div>
+        </CarouselRow>
       )}
     </section>
   );

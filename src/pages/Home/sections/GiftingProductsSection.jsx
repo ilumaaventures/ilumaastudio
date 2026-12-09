@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { getallProducts } from "../../../api/productService";
 import { ProductGridSkeleton } from "../../../Components/Skeletons";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 
 export default function GiftingProductsSection() {
   const dispatch = useDispatch();
@@ -151,7 +152,10 @@ export default function GiftingProductsSection() {
       {loading ? (
         <ProductGridSkeleton count={5} />
       ) : (
-        <div className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <CarouselRow
+          ariaLabel="Gifting Products & Hampers"
+          trackClassName="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 pt-1 px-1"
+        >
           {giftingProducts.map((prod) => (
             <ProductCard
               key={prod._id || prod.id}
@@ -162,7 +166,7 @@ export default function GiftingProductsSection() {
               isCarousel={true}
             />
           ))}
-        </div>
+        </CarouselRow>
       )}
     </section>
   );

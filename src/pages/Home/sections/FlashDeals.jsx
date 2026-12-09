@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { getActiveFlashDeals } from "../../../api/flashDealService";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 
 export default function FlashDeals() {
   const sliderRef = useRef(null);
@@ -396,22 +397,10 @@ export default function FlashDeals() {
             (Exclusively maps backend active flash deal products)
         ============================================================ */}
         <div className="p-4 sm:p-6 lg:p-7">
-          <div
-            ref={sliderRef}
-            className="
-              flex
-              gap-4
-              sm:gap-5
-              overflow-x-auto
-              scroll-smooth
-              snap-x
-              snap-mandatory
-              pb-3
-              pt-1
-              [scrollbar-width:none]
-              [-ms-overflow-style:none]
-              [&::-webkit-scrollbar]:hidden
-            "
+          <CarouselRow
+            externalRef={sliderRef}
+            ariaLabel="Flash Deals"
+            trackClassName="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 pt-1"
           >
             {deals.map((item, idx) => {
               const prodId = item._id || item.id || `deal-${idx}`;
@@ -456,7 +445,7 @@ export default function FlashDeals() {
                 />
               );
             })}
-          </div>
+          </CarouselRow>
         </div>
       </div>
     </section>

@@ -4,6 +4,7 @@ import { Sparkles, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { getProducts } from "../../../api/productService";
 import { ProductGridSkeleton } from "../../../Components/Skeletons";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 
 function RecommendedForYou() {
   const [items, setItems] = useState([]);
@@ -98,10 +99,10 @@ function RecommendedForYou() {
       {loading ? (
         <ProductGridSkeleton count={6} />
       ) : (
-        <div
-          ref={scrollRef}
-          className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory scrollbar-none py-2 px-1"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        <CarouselRow
+          externalRef={scrollRef}
+          ariaLabel="Recommended For You"
+          trackClassName="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory py-2 px-1"
         >
           {items.map((prod) => (
             <ProductCard
@@ -110,7 +111,7 @@ function RecommendedForYou() {
               isCarousel={true}
             />
           ))}
-        </div>
+        </CarouselRow>
       )}
     </section>
   );

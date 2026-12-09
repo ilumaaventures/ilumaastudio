@@ -12,6 +12,7 @@ import {
 import { Link } from "react-router-dom";
 import { getShops } from "../../../api/publicService";
 import { StoreGridSkeleton } from "../../../Components/Skeletons";
+import CarouselRow from "../../../Components/CarouselRow";
 
 const DEFAULT_SERVICE_COVERS = [
   "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
@@ -328,20 +329,10 @@ function FeaturedBusinesses() {
               <ServiceProviderSkeleton />
             </div>
           ) : providers.length > 0 ? (
-            <div
-              ref={scrollRef}
-              className="
-                flex
-                gap-5
-                overflow-x-auto
-                pb-4
-                snap-x
-                snap-mandatory
-                scroll-smooth
-                [-ms-overflow-style:none]
-                [scrollbar-width:none]
-                [&::-webkit-scrollbar]:hidden
-              "
+            <CarouselRow
+              externalRef={scrollRef}
+              ariaLabel="Top Rated Service Providers"
+              trackClassName="flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory scroll-smooth"
             >
               {providers.map((provider, index) => (
                 <BusinessCard
@@ -350,7 +341,7 @@ function FeaturedBusinesses() {
                   index={index}
                 />
               ))}
-            </div>
+            </CarouselRow>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-slate-500">
               <p className="text-sm font-medium">

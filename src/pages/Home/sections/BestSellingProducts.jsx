@@ -4,6 +4,7 @@ import { Trophy, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { getProducts } from "../../../api/productService";
 import { ProductGridSkeleton } from "../../../Components/Skeletons";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 
 export default function BestSellingProducts() {
   const [products, setProducts] = useState([]);
@@ -100,10 +101,10 @@ export default function BestSellingProducts() {
       {loading ? (
         <ProductGridSkeleton count={6} />
       ) : (
-        <div
-          ref={scrollRef}
-          className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory scrollbar-none py-2 px-1"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        <CarouselRow
+          externalRef={scrollRef}
+          ariaLabel="Best Selling Products"
+          trackClassName="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory py-2 px-1"
         >
           {products.map((item) => (
             <ProductCard
@@ -112,7 +113,7 @@ export default function BestSellingProducts() {
               isCarousel={true}
             />
           ))}
-        </div>
+        </CarouselRow>
       )}
     </section>
   );

@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { getFeaturedProducts } from "../../../api/productService";
 import { ProductGridSkeleton } from "../../../Components/Skeletons";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 
 function PopularProducts() {
   const dispatch = useDispatch();
@@ -142,7 +143,10 @@ function PopularProducts() {
       {loading ? (
         <ProductGridSkeleton count={5} />
       ) : (
-        <div className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <CarouselRow
+          ariaLabel="Popular Products"
+          trackClassName="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 pt-1 px-1"
+        >
           {featuredProducts.map((prod) => (
             <ProductCard
               key={prod._id || prod.id}
@@ -150,7 +154,7 @@ function PopularProducts() {
               isCarousel={true}
             />
           ))}
-        </div>
+        </CarouselRow>
       )}
     </section>
   );

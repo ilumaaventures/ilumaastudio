@@ -24,6 +24,7 @@ import {
   Boxes,
 } from "lucide-react";
 import { BASE_URL } from "../../../api/baseApi";
+import CarouselRow from "../../../Components/CarouselRow";
 
 /* =========================================================
    CURATED HIGH-RESOLUTION FALLBACK IMAGERY
@@ -1140,21 +1141,10 @@ function CategorySection({
             </div>
           ) : (
             /* REAL BACKEND DATA CAROUSEL */
-            <div
-              ref={scrollRef}
-              className="
-                flex
-                gap-4
-                overflow-x-auto
-                pb-5
-                pt-1
-                snap-x
-                snap-mandatory
-                scroll-smooth
-                [-ms-overflow-style:none]
-                [scrollbar-width:none]
-                [&::-webkit-scrollbar]:hidden
-              "
+            <CarouselRow
+              externalRef={scrollRef}
+              ariaLabel={title || "Categories Carousel"}
+              trackClassName="flex gap-4 overflow-x-auto pb-5 pt-1 snap-x snap-mandatory scroll-smooth"
             >
               {categories.map((category, index) => (
                 <ServiceCard
@@ -1176,7 +1166,7 @@ function CategorySection({
                   sectionType={sectionType}
                 />
               )}
-            </div>
+            </CarouselRow>
           )}
         </div>
       </div>

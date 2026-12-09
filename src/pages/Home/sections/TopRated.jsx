@@ -11,6 +11,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import ProductCard from "../../../Components/ProductCard";
+import CarouselRow from "../../../Components/CarouselRow";
 import { getProducts } from "../../../api/productService";
 
 export default function TopRated() {
@@ -160,27 +161,19 @@ export default function TopRated() {
             ))}
           </div>
         ) : (
-          <div className="relative">
-            {canScrollLeft && (
-              <div className="absolute left-0 top-0 bottom-0 w-8 sm:w-12 bg-gradient-to-r from-white via-white/80 to-transparent z-20 pointer-events-none transition-opacity duration-300" />
-            )}
-            {canScrollRight && (
-              <div className="absolute right-0 top-0 bottom-0 w-8 sm:w-12 bg-gradient-to-l from-white via-white/80 to-transparent z-20 pointer-events-none transition-opacity duration-300" />
-            )}
-
-            <div
-              ref={scrollRef}
-              className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory scrollbar-none py-2 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {products.map((prod) => (
-                <ProductCard
-                  key={prod._id || prod.id}
-                  product={prod}
-                  isCarousel={true}
-                />
-              ))}
-            </div>
-          </div>
+          <CarouselRow
+            externalRef={scrollRef}
+            ariaLabel="Top Rated Products"
+            trackClassName="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory py-2 px-1"
+          >
+            {products.map((prod) => (
+              <ProductCard
+                key={prod._id || prod.id}
+                product={prod}
+                isCarousel={true}
+              />
+            ))}
+          </CarouselRow>
         )}
       </div>
     </section>
