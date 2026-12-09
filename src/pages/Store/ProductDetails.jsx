@@ -21,6 +21,7 @@ import {
   Building,
   ChevronRight,
   MessageSquare,
+  RefreshCw,
 } from "lucide-react";
 import baseApi from "../../api/baseApi";
 import * as storeApi from "../../api/storeApi";
@@ -33,6 +34,7 @@ import { useStore } from "./StoreContext";
 import ProductReviewsSection from "../StarlingTales/components/ProductReviewsSection";
 import { ProductDetailSkeleton } from "../StarlingTales/components/StarlingSkeletons";
 import { BulkPurchaseSection } from "../../Components/B2B";
+import { useCurrency } from "../../context/CurrencyContext";
 
 export default function ProductDetails() {
   const { businessName: paramBusinessName, id } = useParams();
@@ -45,6 +47,20 @@ export default function ProductDetails() {
   const navigate = useNavigate();
 
   const wishlistItems = useSelector((s) => s.wishlist?.items || []);
+  const {
+    currency: globalCurrency,
+    supportedCurrencies,
+    formatPrice,
+    getRate,
+    rateDate,
+    ratesLoading,
+    refreshRates,
+  } = useCurrency();
+  const [selectedCurrency, setSelectedCurrency] = useState(globalCurrency);
+
+  useEffect(() => {
+    setSelectedCurrency(globalCurrency);
+  }, [globalCurrency]);
 
   const theme = template?.selectedTheme || layoutTheme || {
     colors: {
@@ -387,16 +403,51 @@ export default function ProductDetails() {
 
             {/* Pricing Box */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div className="flex items-baseline gap-3">
+              <div className="flex flex-wrap items-baseline gap-3">
                 <span className="text-3xl font-black text-slate-900 tracking-tight">
-                  ₹{currentPrice.toLocaleString("en-IN")}
+                  {formatPrice(currentPrice, selectedCurrency)}
                 </span>
+
+                <select
+                  aria-label="Check price in another currency"
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                >
+                  {supportedCurrencies.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code} - {item.name} ({item.symbol})
+                    </option>
+                  ))}
+                </select>
+
                 {currentCompareAt && currentCompareAt > currentPrice && (
                   <span className="text-base text-slate-400 font-medium line-through">
-                    ₹{currentCompareAt.toLocaleString("en-IN")}
+                    {formatPrice(currentCompareAt, selectedCurrency)}
                   </span>
                 )}
               </div>
+
+              {selectedCurrency !== "INR" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <span>
+                    Base Price: <strong className="text-slate-700">₹{currentPrice.toLocaleString("en-IN")}</strong>
+                    {getRate(selectedCurrency)
+                      ? ` • Rate: 1 INR = ${getRate(selectedCurrency)} ${selectedCurrency}`
+                      : ""}
+                    {rateDate ? ` (${rateDate})` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => refreshRates(true)}
+                    disabled={ratesLoading}
+                    className="inline-flex items-center gap-1 text-indigo-600 font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw size={11} className={ratesLoading ? "animate-spin" : ""} />
+                    Refresh Rate
+                  </button>
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 pt-1">
                 <span>Inclusive of all applicable taxes</span>

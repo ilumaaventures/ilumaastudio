@@ -12,13 +12,16 @@ if ("scrollRestoration" in history) {
 
 import "./index.css";
 import App from "./App";
+import { CurrencyProvider } from "./context/CurrencyContext";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <ErrorBoundary>
     <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
       <Provider store={store}>
-        <Toaster position="top-right" />
-        <App />
+        <CurrencyProvider>
+          <Toaster position="top-right" />
+          <App />
+        </CurrencyProvider>
       </Provider>
     </GoogleOAuthProvider>
   </ErrorBoundary>

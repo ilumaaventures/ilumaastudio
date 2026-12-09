@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { NEARBY_SERVICES } from "../../data/nearbyMockData";
+import { useCurrency } from "../../context/CurrencyContext";
 
 const formatDuration = (dur) => {
   if (!dur) return "45 mins";
@@ -72,6 +73,7 @@ export default function ServiceDetails() {
 
   const [service, setService] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { formatPrice } = useCurrency();
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [activeTab, setActiveTab] = useState("overview");
 
@@ -1555,7 +1557,7 @@ export default function ServiceDetails() {
                     </div>
                     <div className="flex items-baseline gap-2 mt-1">
                       <span className="text-3xl font-black text-slate-900">
-                        ₹{activePrice.toLocaleString("en-IN")}
+                        {formatPrice(activePrice)}
                       </span>
                       <span className="text-xs text-slate-400 font-semibold">
                         / {activeDuration}
@@ -1738,18 +1740,13 @@ export default function ServiceDetails() {
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#004ac6]"
                   >
                     <option value="">
-                      Standard Base Service (₹
-                      {(
-                        service.pricing?.amount ||
-                        service.price ||
-                        0
-                      ).toLocaleString("en-IN")}
+                      Standard Base Service (
+                      {formatPrice(service.pricing?.amount || service.price || 0)}
                       )
                     </option>
                     {service.packages.map((pkg, pIdx) => (
                       <option key={pIdx} value={pkg.name}>
-                        {pkg.name} Tier - ₹
-                        {Number(pkg.price || 0).toLocaleString("en-IN")} (
+                        {pkg.name} Tier - {formatPrice(Number(pkg.price || 0))} (
                         {pkg.duration?.value || 60} mins)
                       </option>
                     ))}
@@ -1835,7 +1832,7 @@ export default function ServiceDetails() {
                     Total Amount
                   </span>
                   <span className="text-xl font-black text-slate-900">
-                    ₹{activePrice.toLocaleString("en-IN")}
+                    {formatPrice(activePrice)}
                   </span>
                 </div>
                 <button

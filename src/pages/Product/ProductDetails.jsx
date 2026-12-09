@@ -37,6 +37,7 @@ import {
   Scale,
   RefreshCw,
   Info,
+  Store,
 } from "lucide-react";
 import {
   getProductById,
@@ -57,6 +58,7 @@ import ProductCard from "../../Components/ProductCard";
 import { NEARBY_PRODUCTS, NEARBY_GIFTS } from "../../data/nearbyMockData";
 import toast from "react-hot-toast";
 import { BulkPurchaseSection } from "../../Components/B2B";
+import { useCurrency } from "../../context/CurrencyContext";
 
 const DEFAULT_POLICIES = [
   {
@@ -105,6 +107,21 @@ function ProductDetails() {
   const { isAuthenticated, user } = useSelector((s) => s.auth);
   const wishlistItems = useSelector((s) => s.wishlist?.items || []);
   const compareItems = useSelector((s) => s.compare?.items || []);
+
+  const {
+    currency: globalCurrency,
+    supportedCurrencies,
+    formatPrice,
+    getRate,
+    rateDate,
+    ratesLoading,
+    refreshRates,
+  } = useCurrency();
+  const [selectedCurrency, setSelectedCurrency] = useState(globalCurrency);
+
+  useEffect(() => {
+    setSelectedCurrency(globalCurrency);
+  }, [globalCurrency]);
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -691,8 +708,31 @@ function ProductDetails() {
                 )}
               </div>
 
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-snug">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-snug flex items-center gap-2">
                 {displayProduct.name}
+                {/* show the link also and redirect /product/:id/distributor-pricing */}
+                <Info
+                  size={14}
+                  className="text-slate-400"
+                  onMouseEnter={(e) => {
+                    const tooltip = document.createElement("div");
+                    tooltip.textContent = `This product have allow the Distributor to set their own price for this product.`;
+                    tooltip.className =
+                      "absolute bg-slate-800 text-white text-xs px-2 py-1 rounded shadow-lg z-50";
+                    document.body.appendChild(tooltip);
+                    const rect = e.target.getBoundingClientRect();
+                    tooltip.style.top = `${rect.bottom + window.scrollY + 5}px`;
+                    tooltip.style.left = `${rect.left + window.scrollX}px`;
+                  }}
+                  onMouseLeave={() => {
+                    const tooltip = document.querySelector(
+                      ".absolute.bg-slate-800.text-white.text-xs.px-2.py-1.rounded.shadow-lg.z-50",
+                    );
+                    if (tooltip) {
+                      document.body.removeChild(tooltip);
+                    }
+                  }}
+                />
               </h1>
 
               <div className="flex items-center gap-4 pt-1">
@@ -715,74 +755,30 @@ function ProductDetails() {
             </div>
 
             {/* Price Box */}
-            <div className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-1">
-              <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-black text-[#2563eb]">
-                  ₹{effectivePrice.toLocaleString()}
+            <div className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-1.5">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="text-3xl font-black text-[#2563eb] flex items-center gap-1">
+                  {formatPrice(effectivePrice, selectedCurrency)}
                 </span>
 
                 {/* Multi Currency Selector */}
                 <select
-                  className="text-xs text-slate-500 border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
-                  defaultValue="INR"
+                  aria-label="Check price in another currency"
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#2563eb] cursor-pointer"
                 >
-                  <option value="INR">INR - Indian Rupee (₹)</option>
-                  <option value="USD">USD - US Dollar ($)</option>
-                  <option value="EUR">EUR - Euro (€)</option>
-                  <option value="GBP">GBP - British Pound (£)</option>
-                  <option value="AED">AED - UAE Dirham (د.إ)</option>
-                  <option value="AUD">AUD - Australian Dollar (A$)</option>
-                  <option value="CAD">CAD - Canadian Dollar (C$)</option>
-                  <option value="CHF">CHF - Swiss Franc</option>
-                  <option value="CNY">CNY - Chinese Yuan (¥)</option>
-                  <option value="JPY">JPY - Japanese Yen (¥)</option>
-                  <option value="SGD">SGD - Singapore Dollar (S$)</option>
-                  <option value="HKD">HKD - Hong Kong Dollar (HK$)</option>
-                  <option value="NZD">NZD - New Zealand Dollar (NZ$)</option>
-                  <option value="SAR">SAR - Saudi Riyal (﷼)</option>
-                  <option value="QAR">QAR - Qatari Riyal</option>
-                  <option value="KWD">KWD - Kuwaiti Dinar</option>
-                  <option value="BHD">BHD - Bahraini Dinar</option>
-                  <option value="OMR">OMR - Omani Rial</option>
-                  <option value="MYR">MYR - Malaysian Ringgit (RM)</option>
-                  <option value="THB">THB - Thai Baht (฿)</option>
-                  <option value="IDR">IDR - Indonesian Rupiah (Rp)</option>
-                  <option value="PHP">PHP - Philippine Peso (₱)</option>
-                  <option value="KRW">KRW - South Korean Won (₩)</option>
-                  <option value="TWD">TWD - Taiwan Dollar (NT$)</option>
-                  <option value="BDT">BDT - Bangladeshi Taka (৳)</option>
-                  <option value="PKR">PKR - Pakistani Rupee (₨)</option>
-                  <option value="LKR">LKR - Sri Lankan Rupee (Rs)</option>
-                  <option value="NPR">NPR - Nepalese Rupee (Rs)</option>
-                  <option value="ZAR">ZAR - South African Rand (R)</option>
-                  <option value="NGN">NGN - Nigerian Naira (₦)</option>
-                  <option value="KES">KES - Kenyan Shilling</option>
-                  <option value="EGP">EGP - Egyptian Pound (£)</option>
-                  <option value="MAD">MAD - Moroccan Dirham</option>
-                  <option value="TRY">TRY - Turkish Lira (₺)</option>
-                  <option value="RUB">RUB - Russian Ruble (₽)</option>
-                  <option value="UAH">UAH - Ukrainian Hryvnia (₴)</option>
-                  <option value="PLN">PLN - Polish Zloty (zł)</option>
-                  <option value="SEK">SEK - Swedish Krona</option>
-                  <option value="NOK">NOK - Norwegian Krone</option>
-                  <option value="DKK">DKK - Danish Krone</option>
-                  <option value="CZK">CZK - Czech Koruna</option>
-                  <option value="HUF">HUF - Hungarian Forint</option>
-                  <option value="RON">RON - Romanian Leu</option>
-                  <option value="BGN">BGN - Bulgarian Lev</option>
-                  <option value="ILS">ILS - Israeli New Shekel (₪)</option>
-                  <option value="MXN">MXN - Mexican Peso ($)</option>
-                  <option value="BRL">BRL - Brazilian Real (R$)</option>
-                  <option value="ARS">ARS - Argentine Peso ($)</option>
-                  <option value="CLP">CLP - Chilean Peso ($)</option>
-                  <option value="COP">COP - Colombian Peso ($)</option>
-                  <option value="PEN">PEN - Peruvian Sol (S/)</option>
+                  {supportedCurrencies.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code} - {item.name}({item.symbol})
+                    </option>
+                  ))}
                 </select>
 
                 {effectiveCompareAtPrice &&
                   effectiveCompareAtPrice > effectivePrice && (
                     <span className="text-sm text-slate-400 line-through">
-                      ₹{effectiveCompareAtPrice.toLocaleString()}
+                      {formatPrice(effectiveCompareAtPrice, selectedCurrency)}
                     </span>
                   )}
                 {displayProduct.discount && (
@@ -791,6 +787,33 @@ function ProductDetails() {
                   </span>
                 )}
               </div>
+
+              {selectedCurrency !== "INR" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
+                  <span>
+                    Base Price:{" "}
+                    <strong className="text-slate-700">
+                      ₹{effectivePrice.toLocaleString("en-IN")}
+                    </strong>
+                    {getRate(selectedCurrency)
+                      ? ` • Rate: 1 INR = ${getRate(selectedCurrency)} ${selectedCurrency}`
+                      : ""}
+                    {rateDate ? ` (${rateDate})` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => refreshRates(true)}
+                    disabled={ratesLoading}
+                    className="inline-flex items-center gap-1 text-[#2563eb] font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      size={11}
+                      className={ratesLoading ? "animate-spin" : ""}
+                    />
+                    Refresh Rate
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 mt-2">
                 <span className="text-xs font-semibold text-slate-600">
                   Category Tax Rate (
@@ -1599,6 +1622,41 @@ function ProductDetails() {
             className="mt-6"
           />
         )}
+
+        {/* Distributor Section */}
+        <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/50 p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                <Store size={21} />
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-gray-900">
+                  Explore Distributor Prices
+                </h3>
+
+                <p className="mt-1 text-sm leading-relaxed text-gray-600">
+                  Compare prices from verified distributors holding this product
+                  in stock. Choose the best offer and purchase directly.
+                </p>
+
+                <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-green-700">
+                  <ShieldCheck size={14} />
+                  Trusted & Verified Distributors
+                </div>
+              </div>
+            </div>
+
+            <Link
+              to={`/product/${displayProduct._id}/distributor-price`}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+            >
+              View Prices
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
 
         {/* Recommendations / Related Products Section */}
         <section className="space-y-6 pt-4">
