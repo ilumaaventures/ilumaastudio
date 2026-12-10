@@ -293,10 +293,14 @@ function DistributorProductPrice() {
 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-gray-900">
-                          {distributor.name}
-                        </h3>
-
+                        <Link
+                          to={`distributor-detail?distributorId=${distributor.id}`}
+                          className="min-w-0"
+                        >
+                          <h3 className="font-semibold text-gray-900">
+                            {distributor.name}
+                          </h3>
+                        </Link>
                         {distributor.verified && (
                           <BadgeCheck size={17} className="text-blue-600" />
                         )}
