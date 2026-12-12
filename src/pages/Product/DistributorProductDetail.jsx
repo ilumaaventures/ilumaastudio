@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -15,9 +16,11 @@ import {
 } from "lucide-react";
 import baseApi from "../../api/baseApi";
 import { addToCart } from "../../api/cartService";
+import { fetchCart } from "../../redux/reducers/cartReducer";
 
 const DistributorProductDetail = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { productId: paramProductId, id } = useParams();
   const productId = paramProductId || id;
   const [searchParams] = useSearchParams();
@@ -90,6 +93,7 @@ const DistributorProductDetail = () => {
         selectedPrice: activePrice,
         salesChannel: "DISTRIBUTOR_RESALE",
       });
+      dispatch(fetchCart());
       setFeedback("Added distributor resell offer to your cart.");
     } catch (err) {
       setFeedback(
@@ -111,6 +115,7 @@ const DistributorProductDetail = () => {
         selectedPrice: activePrice,
         salesChannel: "DISTRIBUTOR_RESALE",
       });
+      dispatch(fetchCart());
       navigate("/cart");
     } catch (err) {
       setFeedback(

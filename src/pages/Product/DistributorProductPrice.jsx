@@ -13,11 +13,14 @@ import {
   Truck,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import baseApi from "../../api/baseApi";
 import { addToCart } from "../../api/cartService";
+import { fetchCart } from "../../redux/reducers/cartReducer";
 
 function DistributorProductPrice() {
   const { id: productId } = useParams();
+  const dispatch = useDispatch();
 
   const [product, setProduct] = useState(null);
   const [distributors, setDistributors] = useState([]);
@@ -111,6 +114,7 @@ function DistributorProductPrice() {
         selectedPrice: distributor.price,
         salesChannel: "DISTRIBUTOR_RESALE",
       });
+      dispatch(fetchCart());
       setCartMessage(
         `${distributor.name} offer (${quantity} unit${quantity > 1 ? "s" : ""}) added to cart.`,
       );
@@ -141,7 +145,7 @@ function DistributorProductPrice() {
         <div className="max-w-xl mx-auto rounded-2xl border border-gray-200 bg-white p-8 text-center">
           <p className="text-sm font-semibold text-rose-600">{error}</p>
           <Link
-            to={`/product/${productId}`}
+            to={`/shop`}
             className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:underline"
           >
             <ArrowLeft size={16} />
@@ -158,7 +162,7 @@ function DistributorProductPrice() {
         {/* Breadcrumb */}
         <div className="mb-5">
           <Link
-            to={`/product/${productId}`}
+            to={`/shop`}
             className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-blue-600"
           >
             <ArrowLeft size={16} />

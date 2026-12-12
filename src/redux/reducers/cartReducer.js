@@ -65,6 +65,10 @@ const mapDbCartToRedux = (dbItems) => {
       source: item.source || prod.source || "studio",
       storeName: item.storeName || prod.storeName || null,
       storeSlug: item.storeSlug || prod.storeSlug || null,
+      lockId: item.lockId || null,
+      lockReferenceId: item.lockReferenceId || null,
+      distributorId: item.distributorId || null,
+      salesChannel: item.salesChannel || "MARKETPLACE",
     };
   });
 };
