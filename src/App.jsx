@@ -91,6 +91,8 @@ import { fetchCart } from "./redux/reducers/cartReducer";
 import { fetchWishlist } from "./redux/reducers/wishlistReducer";
 import { getTenantSubdomain } from "./utils/tenant";
 import DistributorRegistration from "./pages/Auth/DistributorRegistration";
+import DistributorProductDetail from "./pages/Product/DistributorProductDetail";
+import QuotationAcceptancePage from "./pages/Quotation/QuotationAcceptancePage";
 import DistributorProductPrice from "./pages/Product/DistributorProductPrice";
 function App() {
   const dispatch = useDispatch();
@@ -206,6 +208,14 @@ function App() {
             <Route path="cart" element={<Cart />} />
             <Route path="wishlist" element={<Wishlist />} />
             <Route path="compare" element={<ComparePage />} />
+            <Route
+              path="quotation/:quotationId"
+              element={<QuotationAcceptancePage />}
+            />
+            <Route
+              path="quotations/:quotationId"
+              element={<QuotationAcceptancePage />}
+            />
             <Route path="explore-nearby" element={<ExploreNearby />} />
             <Route
               path="explore-nearby/:id"
@@ -291,9 +301,21 @@ function App() {
               path="/product/:id/distributor-price"
               element={<DistributorProductPrice />}
             />
+            <Route
+              path="/product/:id/distributor-price/distributor-detail"
+              element={<DistributorProductDetail />}
+            />
             <Route path="/business-pricing" element={<BusinessPricing />} />
             <Route path="/store" element={<BusinessStoreListing />} />
             <Route path="/store/:id" element={<BusinessStoreDetails />} />
+            <Route
+              path="/quotation/:quotationId"
+              element={<QuotationAcceptancePage />}
+            />
+            <Route
+              path="/quotations/:quotationId"
+              element={<QuotationAcceptancePage />}
+            />
             <Route path="/productlisting" element={<ProductListing />} />
             <Route path="/servicelisting" element={<ServiceListing />} />
           </Route>

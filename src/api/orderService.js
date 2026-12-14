@@ -1,7 +1,13 @@
 import baseApi from "./baseApi";
+import { getReferralAttribution } from "../utils/referralAttribution";
 
 export const placeOrder = async (orderData) => {
-  const response = await baseApi.post("/orders", orderData);
+  const attr = getReferralAttribution();
+  const payload =
+    attr?.referralCode && !orderData?.referralCode
+      ? { ...orderData, referralCode: attr.referralCode }
+      : orderData;
+  const response = await baseApi.post("/orders", payload);
   return response.data;
 };
 

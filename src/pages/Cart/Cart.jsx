@@ -827,6 +827,10 @@ function Cart() {
           source: item.source || (item.storeName ? "store" : "studio"),
           storeName: item.storeName || null,
           storeSlug: item.storeSlug || null,
+          lockId: item.lockId || null,
+          lockReferenceId: item.lockReferenceId || null,
+          distributorId: item.distributorId || null,
+          salesChannel: item.salesChannel || "MARKETPLACE",
         })),
         shippingAddress: {
           fullName: shippingAddress.fullName || user?.name || "Customer",

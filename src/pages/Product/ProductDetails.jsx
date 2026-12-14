@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
+import {
+  saveReferralAttribution,
+  trackProductRecommendationClick,
+} from "../../utils/referralAttribution";
 import { useSelector, useDispatch } from "react-redux";
 import {
   Heart,
@@ -101,8 +105,20 @@ const DEFAULT_POLICIES = [
 
 function ProductDetails() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+
+  useEffect(() => {
+    const refCode =
+      searchParams.get("ref") ||
+      searchParams.get("referralCode") ||
+      searchParams.get("distributorCode");
+    if (refCode && id) {
+      saveReferralAttribution(refCode, id);
+      trackProductRecommendationClick(id, refCode);
+    }
+  }, [id, searchParams]);
 
   const { isAuthenticated, user } = useSelector((s) => s.auth);
   const wishlistItems = useSelector((s) => s.wishlist?.items || []);

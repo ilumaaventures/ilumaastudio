@@ -12,10 +12,6 @@ import {
   Star,
   Grid,
   List,
-  ChevronRight,
-  ChevronLeft,
-  ChevronsLeft,
-  ChevronsRight,
   Search,
   Filter,
   ArrowUp,
@@ -99,9 +95,6 @@ export default function ShopPage() {
   // ==========================================
   // URL-DRIVEN FILTER STATE
   // ==========================================
-  const urlPage = parseInt(searchParams.get("page") || "1", 10);
-  const currentPage = isNaN(urlPage) || urlPage < 1 ? 1 : urlPage;
-
   const urlLimit = parseInt(searchParams.get("limit") || "24", 10);
   const itemsPerPage = [12, 24, 48].includes(urlLimit) ? urlLimit : 24;
 
@@ -139,12 +132,15 @@ export default function ShopPage() {
     setSliderMaxPrice(maxPrice);
   }, [maxPrice]);
 
-  // Server Data States
+  // Server Data States & Scroll Pagination
+  const [page, setPage] = useState(1);
   const [products, setProducts] = useState([]);
   const [totalProducts, setTotalProducts] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
+  const loadMoreSentinelRef = useRef(null);
 
   // Facet Collections
   const [apiCategories, setApiCategories] = useState([]);
@@ -164,7 +160,8 @@ export default function ShopPage() {
       const merged = { ...current, ...newParams };
 
       if (resetPage) {
-        merged.page = "1";
+        delete merged.page;
+        setPage(1);
       }
 
       // Clean up defaults to keep URL clean and pretty
@@ -286,19 +283,29 @@ export default function ShopPage() {
   }, []);
 
   // ==========================================
-  // 2. FETCH PRODUCTS FROM BACKEND WITH SERVER FILTERING & PAGINATION
+  // 2. FETCH PRODUCTS FROM BACKEND WITH SCROLL PAGINATION
   // ==========================================
+  const filterKey = `${itemsPerPage}|${urlSearch}|${selectedCategory}|${minPrice}|${maxPrice}|${selectedBrands.join(",")}|${selectedRating}|${availability}|${sortBy}|${businessId}`;
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey]);
+
   useEffect(() => {
     let isMounted = true;
     const abortController = new AbortController();
 
     const fetchShopProducts = async () => {
       try {
-        setLoading(true);
+        if (page === 1) {
+          setLoading(true);
+        } else {
+          setLoadingMore(true);
+        }
         setError(null);
 
         const queryParams = {
-          page: currentPage,
+          page,
           limit: itemsPerPage,
           productType: "E-Commerce",
         };
@@ -364,7 +371,17 @@ export default function ShopPage() {
             ? res.pages
             : Math.ceil(total / itemsPerPage) || 1;
 
-        setProducts(prodList);
+        if (page === 1) {
+          setProducts(prodList);
+        } else {
+          setProducts((prev) => {
+            const seen = new Set(prev.map((item) => String(item._id || item.id)));
+            const uniqueNext = prodList.filter(
+              (item) => !seen.has(String(item._id || item.id)),
+            );
+            return [...prev, ...uniqueNext];
+          });
+        }
         setTotalProducts(total);
         setTotalPages(pages);
 
@@ -387,6 +404,7 @@ export default function ShopPage() {
       } finally {
         if (isMounted) {
           setLoading(false);
+          setLoadingMore(false);
         }
       }
     };
@@ -398,7 +416,7 @@ export default function ShopPage() {
       abortController.abort();
     };
   }, [
-    currentPage,
+    page,
     itemsPerPage,
     urlSearch,
     selectedCategory,
@@ -410,6 +428,27 @@ export default function ShopPage() {
     sortBy,
     businessId,
   ]);
+
+  const hasMoreProducts = page < totalPages && products.length < totalProducts;
+
+  // IntersectionObserver for automatic scroll pagination
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry?.isIntersecting && hasMoreProducts && !loading && !loadingMore) {
+          setPage((prev) => prev + 1);
+        }
+      },
+      { rootMargin: "250px" },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreProducts, loading, loadingMore]);
 
   // Format backend products into uniform list for cards
   const formattedProducts = useMemo(() => {
@@ -533,22 +572,6 @@ export default function ShopPage() {
     updateFilters({ brands: nextBrands.join(",") }, true);
   };
 
-  const handlePageChange = (newPage) => {
-    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
-    updateFilters({ page: String(newPage) }, false);
-
-    // Smooth scroll to top of product section
-    if (productsContainerRef.current) {
-      const yOffset = -100;
-      const element = productsContainerRef.current;
-      const y =
-        element.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: "smooth" });
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
   const handleAddToCart = (product, e) => {
     if (e) {
       e.stopPropagation();
@@ -597,35 +620,6 @@ export default function ShopPage() {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-
-  // ==========================================
-  // SMART PAGINATION PAGE LIST GENERATOR
-  // ==========================================
-  const paginationRange = useMemo(() => {
-    const delta = 2;
-    const range = [];
-    for (
-      let i = Math.max(2, currentPage - delta);
-      i <= Math.min(totalPages - 1, currentPage + delta);
-      i++
-    ) {
-      range.push(i);
-    }
-
-    if (currentPage - delta > 2) {
-      range.unshift("ellipsis-start");
-    }
-    if (currentPage + delta < totalPages - 1) {
-      range.push("ellipsis-end");
-    }
-
-    range.unshift(1);
-    if (totalPages > 1) {
-      range.push(totalPages);
-    }
-
-    return range;
-  }, [currentPage, totalPages]);
 
   // ==========================================
   // RENDER FILTER CONTENT (SIDEBAR & MOBILE DRAWER)
@@ -957,8 +951,7 @@ export default function ShopPage() {
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:flex items-center gap-1.5">
               <span>Showing</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
-                {totalProducts > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}–
-                {Math.min(currentPage * itemsPerPage, totalProducts)}
+                {products.length}
               </span>
               <span>of</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -1352,103 +1345,54 @@ export default function ShopPage() {
               </div>
             )}
 
-            {/* Professional Server-Side Pagination Component */}
-            {totalPages > 1 && (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
-                {/* Pagination Status Info */}
-                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Page{" "}
-                  <strong className="text-slate-900 dark:text-white font-bold">
-                    {currentPage}
-                  </strong>{" "}
-                  of{" "}
-                  <strong className="text-slate-900 dark:text-white font-bold">
-                    {totalPages}
-                  </strong>{" "}
-                  ({totalProducts} items)
-                </div>
+            {/* Scroll Pagination Sentinel & Status */}
+            <div ref={loadMoreSentinelRef} className="py-2">
+              {!loading && formattedProducts.length > 0 && (
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Showing{" "}
+                    <strong className="text-slate-900 dark:text-white font-bold">
+                      {formattedProducts.length}
+                    </strong>{" "}
+                    of{" "}
+                    <strong className="text-slate-900 dark:text-white font-bold">
+                      {totalProducts}
+                    </strong>{" "}
+                    products
+                  </div>
 
-                {/* Number Buttons Group */}
-                <div className="flex items-center gap-1.5">
-                  {/* First Page */}
-                  <button
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1}
-                    className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-50 transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                    title="First Page"
-                  >
-                    <ChevronsLeft size={15} />
-                  </button>
-
-                  {/* Previous Page */}
-                  <button
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-50 transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft size={15} />
-                  </button>
-
-                  {/* Page Numbers with Smart Ellipsis */}
-                  {paginationRange.map((p, idx) => {
-                    if (p === "ellipsis-start" || p === "ellipsis-end") {
-                      return (
-                        <span
-                          key={`ell_${idx}`}
-                          className="w-7 h-8 flex items-center justify-center text-slate-400 font-bold text-xs"
-                        >
-                          ...
-                        </span>
-                      );
-                    }
-                    const isCurrent = p === currentPage;
-                    return (
+                  <div className="flex items-center gap-3">
+                    {loadingMore ? (
+                      <div className="inline-flex items-center gap-2 text-xs font-bold text-blue-600">
+                        <RefreshCw size={14} className="animate-spin" />
+                        <span>Loading more products...</span>
+                      </div>
+                    ) : hasMoreProducts ? (
                       <button
-                        key={p}
-                        onClick={() => handlePageChange(p)}
-                        className={`w-8 h-8 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                          isCurrent
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700"
-                        }`}
+                        type="button"
+                        onClick={() => setPage((prev) => prev + 1)}
+                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer"
                       >
-                        {p}
+                        Load More Products
                       </button>
-                    );
-                  })}
+                    ) : (
+                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        All matching products loaded
+                      </span>
+                    )}
 
-                  {/* Next Page */}
-                  <button
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-50 transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                    title="Next Page"
-                  >
-                    <ChevronRight size={15} />
-                  </button>
-
-                  {/* Last Page */}
-                  <button
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-50 transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                    title="Last Page"
-                  >
-                    <ChevronsRight size={15} />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={scrollToTop}
+                      className="flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-50 transition cursor-pointer"
+                    >
+                      <ArrowUp size={13} className="text-blue-600" />
+                      <span>Top</span>
+                    </button>
+                  </div>
                 </div>
-
-                {/* Back To Top Button */}
-                <button
-                  onClick={scrollToTop}
-                  className="hidden md:flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-50 transition cursor-pointer"
-                >
-                  <ArrowUp size={13} className="text-blue-600" />
-                  <span>Top</span>
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </main>
         </div>
 
