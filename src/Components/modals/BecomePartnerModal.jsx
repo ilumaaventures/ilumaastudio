@@ -13,13 +13,9 @@ import {
   Zap,
 } from "lucide-react";
 
-const DASHBOARD_URL = (
-  import.meta.env.VITE_DASHBOARD_URL || "http://dashboard.localhost:5173"
-).replace(/\/$/, "");
+const DASHBOARD_URL = import.meta.env.VITE_DASHBOARD_URL.replace(/\/$/, "");
 
-const DISTRIBUTOR_URL = (
-  import.meta.env.VITE_DISTRIBUTOR_URL || "http://distributor.localhost:5173"
-).replace(/\/$/, "");
+const DISTRIBUTOR_URL = import.meta.env.VITE_DISTRIBUTOR_URL.replace(/\/$/, "");
 
 export default function BecomePartnerModal({ open, onClose }) {
   const navigate = useNavigate();
