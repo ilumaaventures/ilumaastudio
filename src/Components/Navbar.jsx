@@ -399,10 +399,8 @@ function Navbar() {
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse absolute -top-0.5 -right-0.5" />
                 </div>
                 <div className="flex flex-col text-left text-[9px] leading-tight">
-                  <span className="text-slate-400 font-medium">
-                    Location
-                  </span>
-                  <span className="font-extrabold text-slate-900 truncate max-w-[95px]">
+                  <span className="text-slate-400 font-medium">Location</span>
+                  <span className="font-extrabold text-slate-900 truncate max-w-40">
                     {userLocation?.city || "Lucknow"}
                   </span>
                 </div>
@@ -637,7 +635,7 @@ function Navbar() {
               className="flex items-center gap-1 hover:text-[#2563eb]"
             >
               <MapPin size={12} className="text-[#2563eb] shrink-0" />
-              <span className="truncate max-w-[65px]">
+              <span className="truncate max-w-16.25">
                 {userLocation?.city || "Lucknow"}
               </span>
             </Link>
@@ -659,7 +657,7 @@ function Navbar() {
           {/* Scrollable Category Pills Container Mapped to Selected Business Category */}
           <div
             ref={catScrollRef}
-            className="flex-1 flex items-center gap-1.5 sm:gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden scroll-smooth py-0.5"
+            className="flex-1 flex items-center gap-1.5 sm:gap-2 overflow-x-auto [scrollbar-none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden scroll-smooth py-0.5"
           >
             {isService ? (
               <button

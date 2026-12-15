@@ -1,0 +1,11 @@
+node_modules;
+env.env.production.env.staging / dist;
+docker - compose.override.yml;
+docker - compose.prod.yml;
+docker - compose.yml;
+docker - compose.override.yml;
+docker - compose.prod.yml;
+docker - compose.yml;
+
+dist;
+node_modules;
