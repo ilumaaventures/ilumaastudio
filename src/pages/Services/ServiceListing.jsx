@@ -9,7 +9,6 @@ import ServiceSection from "./sections/ServiceSection";
 import ServicePromoBanner from "./sections/ServicePromoBanner";
 import ServiceEmptyState from "./sections/ServiceEmptyState";
 import FeaturedServiceCategory from "./FeaturedServiceCategory";
-import NearbyRestaurants from "./NearbyRestaurants";
 import PopularServices from "./PopularServices";
 
 export default function ServiceListing() {
@@ -146,8 +145,6 @@ export default function ServiceListing() {
               services={playingServices}
               icon={<Trophy size={22} className="text-emerald-500" />}
             />
-
-            <NearbyRestaurants />
 
             {/* Promo Banner 2 */}
             <ServicePromoBanner

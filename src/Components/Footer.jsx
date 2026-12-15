@@ -39,7 +39,7 @@ function Footer() {
               ].map((social, idx) => (
                 <a
                   key={idx}
-                  href="#"
+                  href="https://www.instagram.com/ilumaastudio/"
                   aria-label={social.label}
                   className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white hover:bg-[#2563eb] hover:border-[#2563eb] transition-colors"
                 >
