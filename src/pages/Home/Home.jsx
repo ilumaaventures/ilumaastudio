@@ -157,7 +157,7 @@ function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fafafa] font-sans antialiased text-slate-900 pb-12 space-y-6 sm:space-y-8 animate-fadeIn">
+    <div className="min-h-screen bg-[#fafafa] font-sans antialiased text-slate-900 pb-6 space-y-3 sm:space-y-4 animate-fadeIn">
       {/* Hero Carousel Banner */}
       <HeroBanner />
       {/* Flash Deals */}

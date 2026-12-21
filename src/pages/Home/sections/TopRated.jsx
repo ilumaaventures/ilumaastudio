@@ -102,7 +102,7 @@ export default function TopRated() {
   }
 
   return (
-    <section className="py-6 sm:py-8 bg-gradient-to-b from-white via-amber-50/20 to-white border-y border-amber-100/60 relative overflow-hidden font-sans">
+    <section className="py-4 sm:py-5 bg-gradient-to-b from-white via-amber-50/20 to-white border-y border-amber-100/60 relative overflow-hidden font-sans">
       {/* Subtle Golden Ambient Radiance */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-amber-200/20 rounded-full blur-3xl pointer-events-none -translate-y-1/2" />
       <div className="absolute bottom-0 left-10 w-80 h-80 bg-amber-100/30 rounded-full blur-3xl pointer-events-none translate-y-1/2" />

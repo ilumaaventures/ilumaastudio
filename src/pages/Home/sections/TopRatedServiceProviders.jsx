@@ -289,7 +289,7 @@ function FeaturedBusinesses() {
   };
 
   return (
-    <section className="w-full bg-white py-10 sm:py-14">
+    <section className="w-full bg-white py-4 sm:py-5">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

@@ -123,8 +123,6 @@ const Register = () => {
     }
   };
 
-
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -175,47 +173,155 @@ const Register = () => {
     }
   };
 
+  const step1Done = Boolean(
+    formData.name.trim() && isValidEmail(formData.email.trim()),
+  );
+  const step2Done = Boolean(emailVerified);
+  const step3Done = Boolean(
+    step2Done &&
+      formData.phone.trim().length >= 8 &&
+      formData.password.length >= 6,
+  );
+  const activeStep = !step1Done ? 1 : !step2Done ? 2 : 3;
+
+  const onboardingSteps = [
+    {
+      num: 1,
+      title: "Personal & Email Details",
+      desc: "Enter your full name and email address to begin.",
+      icon: User,
+      done: step1Done,
+    },
+    {
+      num: 2,
+      title: "Email OTP Verification",
+      desc: "Verify the 6-digit one-time code sent to your inbox.",
+      icon: Mail,
+      done: step2Done,
+    },
+    {
+      num: 3,
+      title: "Phone & Account Security",
+      desc: "Add your mobile number, password & optional referral.",
+      icon: Lock,
+      done: step3Done,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 lg:p-8 font-sans transition-colors">
-      <div className="w-full max-w-4xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl overflow-hidden grid lg:grid-cols-12">
-        {/* Left Side: Brand Visual Card */}
-        <div className="hidden lg:col-span-5 bg-gradient-to-tr from-[#1e293b] via-[#2563eb] to-[#3b82f6] p-8 text-white flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute -top-16 -left-16 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-16 -right-16 w-56 h-56 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
+      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl overflow-hidden grid lg:grid-cols-12">
+        {/* Left Side: 3D Layered Onboarding Steps & Light/Dark Adaptive Panel */}
+        <div className="hidden lg:flex lg:col-span-5 relative overflow-hidden bg-slate-100 dark:bg-slate-950/90 border-r border-slate-200/90 dark:border-slate-800 p-8 xl:p-9 text-slate-900 dark:text-white flex-col justify-between transition-colors">
+          {/* Subtle 3D Architectural Dot Grid */}
+          <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:18px_18px] opacity-70 pointer-events-none" />
 
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 relative z-10">
-            <div className="w-9 h-9 rounded-xl bg-white text-[#2563eb] flex items-center justify-center font-black text-xl shadow-md">
-              S
-            </div>
-            <span className="font-black text-xl tracking-tight text-white">
-              ILUMAA<span className="text-blue-200">Studio</span>
-            </span>
-          </Link>
+          {/* Top Brand & Step Progress Pill */}
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <Link to="/" className="flex items-center gap-2.5 group">
+              <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center p-1 shadow-[0_8px_18px_-6px_rgba(15,23,42,0.16)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.7)] group-hover:-translate-y-0.5 transition-transform">
+                <img
+                  src={ilumaIcon}
+                  alt="ILUMAA Studio"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="font-black text-lg tracking-tight text-slate-900 dark:text-white">
+                ILUMAA<span className="text-[#2563eb] dark:text-blue-400">Studio</span>
+              </span>
+            </Link>
 
-          {/* Center Promo Copy */}
-          <div className="relative z-10 space-y-4 my-auto py-12">
-            <span className="inline-block px-3 py-1 bg-white/15 text-blue-100 text-[10px] font-extrabold uppercase tracking-widest rounded-full backdrop-blur-sm">
-              Join Our Platform
+            <span className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-extrabold uppercase tracking-wider text-[#2563eb] dark:text-blue-400 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]">
+              Step {activeStep} of 3
             </span>
-            <h2 className="text-3xl font-black leading-tight tracking-tight text-white">
-              Unlock Exclusive Rewards & Instant Perks
-            </h2>
-            <p className="text-xs text-blue-100/90 leading-relaxed font-medium">
-              Create your account to automatically receive 100 welcome loyalty
-              points, earn referral rewards, and track orders across
-              ILumaaStudio.
-            </p>
           </div>
 
-          {/* Bottom Feature Badges */}
-          <div className="relative z-10 pt-6 border-t border-white/15 flex items-center gap-4 text-xs font-semibold text-blue-100">
-            <div className="flex items-center gap-1.5">
-              <ShieldCheck size={16} className="text-blue-200" />
-              <span>100% Secure</span>
+          {/* Center 3D Step Cards */}
+          <div className="relative z-10 space-y-5 my-auto py-7">
+            <div className="space-y-1.5">
+              <h2 className="text-2xl xl:text-[26px] font-black leading-tight tracking-tight text-slate-900 dark:text-white">
+                Join ILUMAA Studio
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                Complete three quick steps to activate your verified shopper account.
+              </p>
             </div>
-            <span className="opacity-40">•</span>
-            <span>Global Rewards</span>
+
+            <div className="space-y-3">
+              {onboardingSteps.map((st) => {
+                const Icon = st.icon;
+                const isCurrent = activeStep === st.num && !st.done;
+                return (
+                  <div
+                    key={st.num}
+                    className={`relative rounded-2xl border p-3.5 transition-all duration-200 flex items-start gap-3 ${
+                      isCurrent
+                        ? "bg-white dark:bg-slate-800/95 border-blue-500/45 dark:border-blue-500/50 -translate-y-0.5 shadow-[0_18px_32px_-14px_rgba(37,99,235,0.25),0_4px_10px_-3px_rgba(15,23,42,0.06)] dark:shadow-[0_18px_34px_-12px_rgba(37,99,235,0.35),0_6px_16px_-4px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-white dark:ring-white/10"
+                        : st.done
+                          ? "bg-white/95 dark:bg-slate-900/90 border-emerald-500/35 dark:border-emerald-500/30 shadow-[0_10px_22px_-12px_rgba(16,185,129,0.22)] dark:shadow-[0_10px_22px_-12px_rgba(0,0,0,0.55)]"
+                          : "bg-white/65 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/90 opacity-85"
+                    }`}
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${
+                        st.done
+                          ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400"
+                          : isCurrent
+                            ? "bg-blue-50 dark:bg-blue-500/20 border-blue-200 dark:border-blue-400/40 text-[#2563eb] dark:text-blue-400"
+                            : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
+                      }`}
+                    >
+                      {st.done ? <CheckCircle2 size={16} /> : <Icon size={15} />}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          {st.num}. {st.title}
+                        </p>
+                        {st.done ? (
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            Done
+                          </span>
+                        ) : isCurrent ? (
+                          <span className="w-2 h-2 rounded-full bg-[#2563eb] dark:bg-blue-400 animate-pulse" />
+                        ) : null}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        {st.desc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 3D Layered Welcome Perk Card */}
+            <div className="relative pt-1">
+              <div className="absolute inset-x-3 -bottom-1.5 h-4 rounded-2xl bg-slate-200/80 dark:bg-slate-800/80 border border-slate-300/60 dark:border-slate-700/60" />
+              <div className="relative rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/90 p-3.5 shadow-[0_14px_28px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_28px_-12px_rgba(0,0,0,0.7)] flex items-center gap-3 ring-1 ring-inset ring-white dark:ring-white/5">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Gift size={17} />
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    100 Welcome Loyalty Points
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Credited instantly on account creation
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Trust Footer */}
+          <div className="relative z-10 pt-5 border-t border-slate-200/90 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
+              <span>256-Bit Encrypted</span>
+            </div>
+            <span>Verified Onboarding</span>
           </div>
         </div>
 
@@ -435,9 +541,25 @@ const Register = () => {
                 </div>
               </div>
             )}
-
+            <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+              <input type="checkbox" className="mr-2" />
+              Accept our{" "}
+              <Link
+                to="/terms"
+                className="text-[#2563eb] hover:underline font-semibold"
+              >
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link
+                to="/privacy"
+                className="text-[#2563eb] hover:underline font-semibold"
+              >
+                Privacy Policy
+              </Link>
+            </div>
             {/* Single Submit Button */}
-            <div className="pt-2">
+            <div className="">
               {emailVerified ? (
                 <button
                   type="submit"

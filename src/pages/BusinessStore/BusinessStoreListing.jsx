@@ -910,7 +910,7 @@ export default function BusinessStoreListing() {
               <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Showing{" "}
                 <span className="text-slate-900 dark:text-white font-bold">
-                  {filteredStores.length}
+                  {/* {filteredStores.length} */}all
                 </span>{" "}
                 {filteredStores.length === 1 ? "store" : "stores"}
               </div>

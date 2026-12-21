@@ -12,7 +12,7 @@ import {
 
 function AppNewsletterSocial() {
   return (
-    <footer className="w-full pt-6 sm:pt-10">
+    <footer className="w-full pt-3 sm:pt-4">
       {/* =====================================================
           PREMIUM FEATURED OFFER
       ====================================================== */}

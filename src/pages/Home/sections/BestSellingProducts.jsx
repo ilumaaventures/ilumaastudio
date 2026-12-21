@@ -68,7 +68,7 @@ export default function BestSellingProducts() {
   }
 
   return (
-    <section className="py-3 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4">
+    <section className=" px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4">
       {/* Header Bar */}
       <div className="flex items-end justify-between gap-4 border-b border-slate-200/80 pb-3">
         <div>

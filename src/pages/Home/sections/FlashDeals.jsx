@@ -136,7 +136,7 @@ export default function FlashDeals() {
   }
 
   return (
-    <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto my-6 font-sans">
+    <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto font-sans">
       {/* ============================================================
           MAIN EVENT CONTAINER WITH PRESTIGIOUS BORDER & FRAMING
       ============================================================ */}
@@ -194,7 +194,10 @@ export default function FlashDeals() {
                     dark:text-rose-400
                   "
                 >
-                  <Flame size={12} className="fill-rose-500 text-rose-500 animate-pulse" />
+                  <Flame
+                    size={12}
+                    className="fill-rose-500 text-rose-500 animate-pulse"
+                  />
                   <span>FLASH DEAL OF THE HOUR</span>
                 </span>
 
@@ -267,7 +270,9 @@ export default function FlashDeals() {
                       <span className="bg-slate-800 px-2 py-0.5 rounded-md min-w-[28px] text-center text-amber-300">
                         {formatNumber(timeLeft.hours)}
                       </span>
-                      <span className="text-[8px] text-slate-400 font-sans mt-0.5">HRS</span>
+                      <span className="text-[8px] text-slate-400 font-sans mt-0.5">
+                        HRS
+                      </span>
                     </div>
 
                     <span className="text-amber-400 font-bold -mt-2.5">:</span>
@@ -277,7 +282,9 @@ export default function FlashDeals() {
                       <span className="bg-slate-800 px-2 py-0.5 rounded-md min-w-[28px] text-center text-amber-300">
                         {formatNumber(timeLeft.minutes)}
                       </span>
-                      <span className="text-[8px] text-slate-400 font-sans mt-0.5">MIN</span>
+                      <span className="text-[8px] text-slate-400 font-sans mt-0.5">
+                        MIN
+                      </span>
                     </div>
 
                     <span className="text-amber-400 font-bold -mt-2.5">:</span>
@@ -287,7 +294,9 @@ export default function FlashDeals() {
                       <span className="bg-rose-600 px-2 py-0.5 rounded-md min-w-[28px] text-center text-white shadow-sm animate-[pulse_1.5s_infinite]">
                         {formatNumber(timeLeft.seconds)}
                       </span>
-                      <span className="text-[8px] text-rose-300 font-sans mt-0.5 font-bold">SEC</span>
+                      <span className="text-[8px] text-rose-300 font-sans mt-0.5 font-bold">
+                        SEC
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -406,21 +415,25 @@ export default function FlashDeals() {
               const prodId = item._id || item.id || `deal-${idx}`;
               const dealPrice = Number(item.dealPrice || item.price || 0);
               const originalPrice = Number(
-                item.originalPrice || (dealPrice > 0 ? Math.round(dealPrice * 1.5) : dealPrice)
+                item.originalPrice ||
+                  (dealPrice > 0 ? Math.round(dealPrice * 1.5) : dealPrice),
               );
               const discount =
-                item.discountPercentage !== undefined && item.discountPercentage !== null
+                item.discountPercentage !== undefined &&
+                item.discountPercentage !== null
                   ? Number(item.discountPercentage)
                   : originalPrice > dealPrice
-                  ? Math.round(((originalPrice - dealPrice) / originalPrice) * 100)
-                  : 0;
+                    ? Math.round(
+                        ((originalPrice - dealPrice) / originalPrice) * 100,
+                      )
+                    : 0;
 
               const isItemInStock =
                 item.remainingQuantity !== undefined
                   ? item.remainingQuantity > 0
                   : item.inStock !== undefined
-                  ? Boolean(item.inStock)
-                  : true;
+                    ? Boolean(item.inStock)
+                    : true;
 
               const formattedProduct = {
                 ...item,

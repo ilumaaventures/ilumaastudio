@@ -10,6 +10,11 @@
   .animate-marquee {
     animation: marquee 50s linear infinite;
   }
+
+  .max-w-7xl,
+  .container {
+    max-width: 100%;
+  }
 }
 
 @keyframes marquee {

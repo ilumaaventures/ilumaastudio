@@ -193,7 +193,7 @@ export default function PromotionalShowcase() {
    * ------------------------------------------------------------ */
   if (loading) {
     return (
-      <section className="bg-white py-8 sm:py-10">
+      <section className="bg-white py-4 sm:py-5">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="relative h-[330px] overflow-hidden rounded-[28px] border border-slate-200 bg-slate-50">
             <div className="absolute inset-0 animate-pulse">
@@ -251,7 +251,7 @@ export default function PromotionalShowcase() {
     (timeLeft.hours > 0 || timeLeft.minutes > 0 || timeLeft.seconds > 0);
 
   return (
-    <section className="relative overflow-hidden bg-[#fafbfc] py-7 sm:py-10 lg:py-12">
+    <section className="relative overflow-hidden bg-[#fafbfc] py-4 sm:py-6">
       {/* Soft background decoration */}
       <div className="pointer-events-none absolute -left-32 top-20 h-72 w-72 rounded-full bg-blue-100/40 blur-3xl" />
 

@@ -172,7 +172,22 @@ const Login = () => {
               </button>
             </div>
           </div>
-
+          <div>
+            Accept our{" "}
+            <Link
+              to="/terms"
+              className="text-[#2563eb] hover:underline font-semibold"
+            >
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link
+              to="/privacy"
+              className="text-[#2563eb] hover:underline font-semibold"
+            >
+              Privacy Policy
+            </Link>
+          </div>
           <button
             type="submit"
             disabled={loading}
@@ -193,22 +208,6 @@ const Login = () => {
               {" "}
               Create an Account{" "}
             </Link>{" "}
-          </div>
-          <div>
-            Accept our{" "}
-            <Link
-              to="/terms"
-              className="text-[#2563eb] hover:underline font-semibold"
-            >
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link
-              to="/privacy"
-              className="text-[#2563eb] hover:underline font-semibold"
-            >
-              Privacy Policy
-            </Link>
           </div>
         </div>
       </div>

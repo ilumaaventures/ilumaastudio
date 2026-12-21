@@ -585,7 +585,8 @@ export default function Services() {
                 <p className="text-xs text-slate-600 font-medium">
                   Showing{" "}
                   <span className="font-black text-slate-900">
-                    {filteredServices.length}
+                    {/* {filteredServices.length}  */}
+                    all
                   </span>{" "}
                   services available
                 </p>
@@ -760,32 +761,44 @@ export default function Services() {
                                   {service.deliveryType === "AT_HOME"
                                     ? "Doorstep / At-Home"
                                     : service.deliveryType === "REMOTE"
-                                    ? "Remote / Online"
-                                    : service.deliveryType === "HYBRID"
-                                    ? "Hybrid"
-                                    : "On-Site Visit"}
+                                      ? "Remote / Online"
+                                      : service.deliveryType === "HYBRID"
+                                        ? "Hybrid"
+                                        : "On-Site Visit"}
                                 </span>
                               )}
                               {service.customAttributes?.technology && (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                                  Tech: {Array.isArray(service.customAttributes.technology)
-                                    ? service.customAttributes.technology.slice(0, 3).join(", ")
-                                    : String(service.customAttributes.technology)}
+                                  Tech:{" "}
+                                  {Array.isArray(
+                                    service.customAttributes.technology,
+                                  )
+                                    ? service.customAttributes.technology
+                                        .slice(0, 3)
+                                        .join(", ")
+                                    : String(
+                                        service.customAttributes.technology,
+                                      )}
                                 </span>
                               )}
                               {service.customAttributes?.massageType && (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">
-                                  Treatment: {String(service.customAttributes.massageType)}
+                                  Treatment:{" "}
+                                  {String(service.customAttributes.massageType)}
                                 </span>
                               )}
                               {service.customAttributes?.subject && (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700">
-                                  Subject: {String(service.customAttributes.subject)}
+                                  Subject:{" "}
+                                  {String(service.customAttributes.subject)}
                                 </span>
                               )}
                               {service.customAttributes?.applianceType && (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
-                                  Appliance: {String(service.customAttributes.applianceType)}
+                                  Appliance:{" "}
+                                  {String(
+                                    service.customAttributes.applianceType,
+                                  )}
                                 </span>
                               )}
                             </div>
@@ -832,8 +845,8 @@ export default function Services() {
                                   {isEnquiryOnly
                                     ? "Send Enquiry"
                                     : service.serviceMode === "BOTH"
-                                    ? "Book / Enquire"
-                                    : "Book Now"}
+                                      ? "Book / Enquire"
+                                      : "Book Now"}
                                 </span>
                                 <ArrowRight size={13} />
                               </Link>
@@ -893,16 +906,20 @@ export default function Services() {
                                 {service.deliveryType === "AT_HOME"
                                   ? "At-Home"
                                   : service.deliveryType === "REMOTE"
-                                  ? "Remote"
-                                  : service.deliveryType === "HYBRID"
-                                  ? "Hybrid"
-                                  : "On-Site"}
+                                    ? "Remote"
+                                    : service.deliveryType === "HYBRID"
+                                      ? "Hybrid"
+                                      : "On-Site"}
                               </span>
                             )}
                             {service.customAttributes?.technology && (
                               <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 truncate max-w-[130px]">
-                                {Array.isArray(service.customAttributes.technology)
-                                  ? service.customAttributes.technology.slice(0, 2).join(", ")
+                                {Array.isArray(
+                                  service.customAttributes.technology,
+                                )
+                                  ? service.customAttributes.technology
+                                      .slice(0, 2)
+                                      .join(", ")
                                   : String(service.customAttributes.technology)}
                               </span>
                             )}
@@ -960,8 +977,8 @@ export default function Services() {
                             {isEnquiryOnly
                               ? "Send Enquiry"
                               : service.serviceMode === "BOTH"
-                              ? "Book / Enquire"
-                              : "Book Appointment"}
+                                ? "Book / Enquire"
+                                : "Book Appointment"}
                           </span>
                           <ArrowRight size={14} />
                         </Link>

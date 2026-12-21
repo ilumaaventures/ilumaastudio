@@ -95,39 +95,136 @@ function ForgotPassword() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 lg:p-8 font-sans transition-colors">
-      <div className="w-full max-w-4xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl overflow-hidden grid lg:grid-cols-12">
-        {/* Left Side Visual Banner */}
-        <div className="hidden lg:col-span-5 bg-gradient-to-tr from-[#1e293b] via-[#2563eb] to-[#3b82f6] p-8 text-white flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute -top-16 -left-16 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-16 -right-16 w-56 h-56 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
+      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl overflow-hidden grid lg:grid-cols-12">
+        {/* Left Side: 3D Layered Account Recovery & Light/Dark Adaptive Panel */}
+        <div className="hidden lg:flex lg:col-span-5 relative overflow-hidden bg-slate-100 dark:bg-slate-950/90 border-r border-slate-200/90 dark:border-slate-800 p-8 xl:p-9 text-slate-900 dark:text-white flex-col justify-between transition-colors">
+          {/* Subtle 3D Architectural Dot Grid */}
+          <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:18px_18px] opacity-70 pointer-events-none" />
 
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 relative z-10">
-            <div className="w-9 h-9 rounded-xl bg-white text-[#2563eb] flex items-center justify-center font-black text-xl shadow-md">
-              S
-            </div>
-            <span className="font-black text-xl tracking-tight text-white">
-              ILUMAA<span className="text-blue-200">Studio</span>
+          {/* Top Brand & Step Progress Pill */}
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <Link to="/" className="flex items-center gap-2.5 group">
+              <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 flex items-center justify-center p-1 shadow-[0_8px_18px_-6px_rgba(15,23,42,0.16)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.7)] group-hover:-translate-y-0.5 transition-transform">
+                <img
+                  src={ilumaIcon}
+                  alt="ILUMAA Studio"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="font-black text-lg tracking-tight text-slate-900 dark:text-white">
+                ILUMAA<span className="text-[#2563eb] dark:text-blue-400">Studio</span>
+              </span>
+            </Link>
+            <span className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-extrabold uppercase tracking-wider text-[#2563eb] dark:text-blue-400 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]">
+              {success ? "Verified" : `Step ${step} of 3`}
             </span>
-          </Link>
-
-          {/* Banner Copy */}
-          <div className="relative z-10 space-y-4 my-auto py-12">
-            <span className="inline-block px-3 py-1 bg-white/15 text-blue-100 text-[10px] font-extrabold uppercase tracking-widest rounded-full backdrop-blur-sm">
-              Account Recovery
-            </span>
-            <h2 className="text-3xl font-black leading-tight tracking-tight text-white">
-              Securing Your Account Made Simple
-            </h2>
-            <p className="text-xs text-blue-100/90 leading-relaxed font-medium">
-              Enter your registered email address and we'll guide you through
-              resetting your password safely.
-            </p>
           </div>
 
-          <div className="relative z-10 pt-6 border-t border-white/15 flex items-center gap-2 text-xs font-semibold text-blue-100">
-            <ShieldCheck size={16} className="text-blue-200" />
-            <span>Encrypted Verification</span>
+          {/* Center 3D Recovery Step Cards */}
+          <div className="relative z-10 space-y-5 my-auto py-7">
+            <div className="space-y-1.5">
+              <h2 className="text-2xl xl:text-[26px] font-black leading-tight tracking-tight text-slate-900 dark:text-white">
+                Reset Your Password Safely
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                Follow the three-step verification process to regain access to your ILUMAA Studio account.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  num: 1,
+                  title: "Verify Registered Email",
+                  desc: "Receive a time-limited 6-digit security code in your inbox.",
+                  icon: Mail,
+                },
+                {
+                  num: 2,
+                  title: "Confirm One-Time OTP",
+                  desc: "Validate your identity with single-use encrypted verification.",
+                  icon: KeyRound,
+                },
+                {
+                  num: 3,
+                  title: "Create New Password",
+                  desc: "Set a strong password and sign back in immediately.",
+                  icon: Lock,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                const isDone = success || step > item.num;
+                const isCurrent = !success && step === item.num;
+                return (
+                  <div
+                    key={item.num}
+                    className={`relative rounded-2xl border p-3.5 transition-all duration-200 flex items-start gap-3 ${
+                      isCurrent
+                        ? "bg-white dark:bg-slate-800/95 border-blue-500/45 dark:border-blue-500/50 -translate-y-0.5 shadow-[0_18px_32px_-14px_rgba(37,99,235,0.25),0_4px_10px_-3px_rgba(15,23,42,0.06)] dark:shadow-[0_18px_34px_-12px_rgba(37,99,235,0.35),0_6px_16px_-4px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-white dark:ring-white/10"
+                        : isDone
+                          ? "bg-white/95 dark:bg-slate-900/90 border-emerald-500/35 dark:border-emerald-500/30 shadow-[0_10px_22px_-12px_rgba(16,185,129,0.22)] dark:shadow-[0_10px_22px_-12px_rgba(0,0,0,0.55)]"
+                          : "bg-white/65 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/90 opacity-85"
+                    }`}
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${
+                        isDone
+                          ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400"
+                          : isCurrent
+                            ? "bg-blue-50 dark:bg-blue-500/20 border-blue-200 dark:border-blue-400/40 text-[#2563eb] dark:text-blue-400"
+                            : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
+                      }`}
+                    >
+                      {isDone ? <CheckCircle2 size={16} /> : <Icon size={15} />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          {item.num}. {item.title}
+                        </p>
+                        {isDone ? (
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            Done
+                          </span>
+                        ) : isCurrent ? (
+                          <span className="w-2 h-2 rounded-full bg-[#2563eb] dark:bg-blue-400 animate-pulse" />
+                        ) : null}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 3D Layered Security Assurance Card */}
+            <div className="relative pt-1">
+              <div className="absolute inset-x-3 -bottom-1.5 h-4 rounded-2xl bg-slate-200/80 dark:bg-slate-800/80 border border-slate-300/60 dark:border-slate-700/60" />
+              <div className="relative rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/90 p-3.5 shadow-[0_14px_28px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_28px_-12px_rgba(0,0,0,0.7)] flex items-center gap-3 ring-1 ring-inset ring-white dark:ring-white/5">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-400/30 text-[#2563eb] dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <ShieldCheck size={17} />
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    Time-Limited Token Protection
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    One-time OTP codes expire automatically for safety
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Security Footer */}
+          <div className="relative z-10 pt-5 border-t border-slate-200/90 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
+              <span>Encrypted Verification</span>
+            </div>
+            <span>Single-Use OTP</span>
           </div>
         </div>
 
