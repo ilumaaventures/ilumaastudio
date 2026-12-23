@@ -78,6 +78,7 @@ import AccessibilityPolicy from "./pages/Legal/AccessibilityPolicy";
 import ContactUs from "./pages/Contact/ContactUs";
 import ShippingInfo from "./pages/Shipping/ShippingInfo";
 import RefundReturnPolicy from "./pages/Legal/RefundReturnPolicy";
+import DistributorAgreement from "./pages/Legal/Distributoragreement";
 import BusinessPoliciesPage from "./pages/Legal/BusinessPoliciesPage";
 
 import { getUserLocation } from "./utils/location";
@@ -247,6 +248,10 @@ function App() {
             <Route path="/cookie-policy" element={<CookiePolicy />} />
             <Route path="/cookies-policy" element={<CookiePolicy />} />
             <Route path="/accessibility" element={<AccessibilityPolicy />} />
+            <Route
+              path="/distributor-agreement"
+              element={<DistributorAgreement />}
+            />
             <Route
               path="/accessibility-statement"
               element={<AccessibilityPolicy />}

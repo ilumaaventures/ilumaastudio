@@ -977,7 +977,6 @@ function CategorySection({
         relative
         w-full
         overflow-hidden
-        py-4 sm:py-5
       "
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

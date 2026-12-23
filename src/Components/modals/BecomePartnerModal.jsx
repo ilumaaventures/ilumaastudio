@@ -63,7 +63,7 @@ export default function BecomePartnerModal({ open, onClose }) {
             id="become-partner-title"
             className="text-xl sm:text-2xl font-black tracking-tight mt-2.5"
           >
-            Grow Your Business with ILumaaStudio
+            Grow Your Business with ILUMAAStudio
           </h2>
           <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-xl">
             Choose whether you want to launch a storefront &amp; sell directly,
@@ -87,7 +87,7 @@ export default function BecomePartnerModal({ open, onClose }) {
 
               <div>
                 <h3 className="text-base sm:text-lg font-black text-slate-900">
-                  Sell on ILumaaStudio
+                  Sell on ILUMAAStudio
                 </h3>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                   Launch your branded online storefront, manage POS &amp;
@@ -129,7 +129,7 @@ export default function BecomePartnerModal({ open, onClose }) {
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0f766e] hover:bg-[#0d5f59] text-white font-bold text-xs sm:text-sm py-2.5 px-4 shadow-sm transition"
               >
                 <Building2 size={15} />
-                <span>Sell on ILumaaStudio</span>
+                <span>Sell on ILUMAAStudio</span>
                 <ArrowRight size={15} />
               </a>
 

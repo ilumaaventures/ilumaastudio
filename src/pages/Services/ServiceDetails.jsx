@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useCurrency } from "../../context/CurrencyContext";
+import { recordRecentlyViewed } from "../../utils/recentlyViewed";
 
 const formatDuration = (dur) => {
   if (!dur) return "45 mins";
@@ -164,6 +165,32 @@ export default function ServiceDetails() {
         const serviceObj = data.service || data.data || data;
 
         setService(serviceObj);
+        if (serviceObj && (serviceObj._id || serviceObj.id)) {
+          recordRecentlyViewed({
+            id: serviceObj._id || serviceObj.id,
+            type: "service",
+            title: serviceObj.serviceName || serviceObj.name || serviceObj.title || "Service",
+            subtitle:
+              serviceObj.business?.businessName ||
+              serviceObj.vendor?.storeName ||
+              serviceObj.providerName ||
+              "",
+            category:
+              typeof serviceObj.category === "object"
+                ? serviceObj.category?.name || serviceObj.category?.title || ""
+                : serviceObj.category || "",
+            image:
+              serviceObj.thumbnail ||
+              serviceObj.images?.[0]?.url ||
+              serviceObj.images?.[0] ||
+              serviceObj.image ||
+              "",
+            price: Number(serviceObj.startingPrice || serviceObj.price || 0),
+            rating: Number(serviceObj.rating || 0),
+            location: formatDuration(serviceObj.duration),
+            url: `/services/${serviceObj._id || serviceObj.id}`,
+          });
+        }
         setSelectedImageIndex(0);
         if (serviceObj.reviews && Array.isArray(serviceObj.reviews)) {
           setReviewsList(serviceObj.reviews);

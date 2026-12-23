@@ -24,6 +24,7 @@ import {
 import { useSelector, useDispatch } from "react-redux";
 import { logoutUser } from "../redux/actions/authActions";
 import TopBar from "./TopBar";
+import NavbarGlobalSearch from "./NavbarGlobalSearch";
 import BecomePartnerModal from "./modals/BecomePartnerModal";
 import { fetchCategories } from "../api/categoryService";
 import {
@@ -354,36 +355,22 @@ function Navbar() {
             </div>
           </Link>
 
-          {/* Search Bar */}
-          <form
-            onSubmit={handleSearch}
-            className="relative flex-1 max-w-xl flex items-center"
-          >
-            <Search
-              size={16}
-              className="absolute left-3 text-slate-400 pointer-events-none"
-            />
-            <input
-              type="text"
-              placeholder={
-                isService
-                  ? "Search services, bookings, categories..."
-                  : isBusiness
-                    ? "Search businesses, brands, suppliers..."
-                    : "Search products, brands, categories..."
-              }
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-full pl-9 pr-8 py-1.5 sm:py-2 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2563eb] focus:bg-white transition-all shadow-2xs"
-            />
-            <button
-              type="submit"
-              className="absolute right-3 text-slate-400 hover:text-[#2563eb] transition-colors cursor-pointer"
-              title="Search"
-            >
-              <Mic size={15} />
-            </button>
-          </form>
+          {/* Global Search Bar (Products, Services, Business Brands) */}
+          <NavbarGlobalSearch
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            defaultScope={
+              isService ? "service" : isBusiness ? "business" : "product"
+            }
+            placeholder={
+              isService
+                ? "Search services, products, business brands..."
+                : isBusiness
+                  ? "Search business brands, products, services..."
+                  : "Search products, services, business brands..."
+            }
+            onAfterNavigate={() => setMobileMenu(false)}
+          />
 
           {/* Right Action Icons (Desktop) */}
           <div className="hidden lg:flex items-center gap-5 text-xs">

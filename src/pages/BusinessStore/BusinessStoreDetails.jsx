@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import { recordRecentlyViewed } from "../../utils/recentlyViewed";
 import {
   fetchStoreDetails,
   fetchStorePolicies,
@@ -95,7 +96,30 @@ export default function BusinessStoreDetails() {
         if (detailsRes.status === "fulfilled") {
           const raw = detailsRes.value;
           const biz = raw?.business || raw?.store || raw?.data || raw;
-          setBusiness(biz && (biz._id || biz.businessName) ? biz : null);
+          const validBiz = biz && (biz._id || biz.businessName) ? biz : null;
+          setBusiness(validBiz);
+          if (validBiz && (validBiz._id || id)) {
+            recordRecentlyViewed({
+              id: validBiz._id || id,
+              type: "business",
+              title: validBiz.businessName || validBiz.name || "Storefront",
+              subtitle:
+                validBiz.businessCategory ||
+                validBiz.category?.name ||
+                "Verified Store",
+              category:
+                validBiz.businessType ||
+                validBiz.businessCategory ||
+                "Brand Store",
+              image:
+                validBiz.logo || validBiz.banner || validBiz.coverImage || "",
+              rating: Number(validBiz.rating || 4.8),
+              location: [validBiz.city, validBiz.state]
+                .filter(Boolean)
+                .join(", "),
+              url: `/store/${validBiz._id || id}`,
+            });
+          }
         } else {
           setBusiness(null);
         }

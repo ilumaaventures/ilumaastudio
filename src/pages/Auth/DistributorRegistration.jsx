@@ -58,6 +58,7 @@ export default function DistributorRegistration() {
     pincode: "",
     targetTier: "District Distribution Lead",
     referralCode: searchParams.get("ref") || "",
+    acceptsTermsAndPrivacy: false,
   });
 
   const [sponsor, setSponsor] = useState(null);
@@ -147,6 +148,10 @@ export default function DistributorRegistration() {
       toast.error("Passwords do not match.");
       return false;
     }
+    if (!formData.acceptsTermsAndPrivacy) {
+      toast.error("Please accept the Terms of Service and Privacy Policy.");
+      return false;
+    }
     return true;
   };
 
@@ -172,7 +177,8 @@ export default function DistributorRegistration() {
         state: formData.state.trim(),
         pincode: formData.pincode.trim(),
         targetTier: formData.targetTier,
-        agreedTerms: true,
+        acceptsTermsAndPrivacy: formData.acceptsTermsAndPrivacy,
+        agreedTerms: formData.acceptsTermsAndPrivacy,
         kyc: {
           panNumber: formData.panNumber.trim().toUpperCase(),
           gstExempt: distributorType === "INDIVIDUAL" ? true : formData.gstExempt,
@@ -797,6 +803,43 @@ export default function DistributorRegistration() {
                     </div>
                   )}
                 </div>
+
+                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.acceptsTermsAndPrivacy}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        acceptsTermsAndPrivacy: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#004AC6] cursor-pointer shrink-0"
+                  />
+                  <span>
+                    I have read and accept the{" "}
+                    <Link
+                      to="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-[#004AC6] hover:underline font-semibold"
+                    >
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      to="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-[#004AC6] hover:underline font-semibold"
+                    >
+                      Privacy Policy
+                    </Link>
+                    , and confirm all registration details are accurate.
+                  </span>
+                </label>
 
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <p className="text-[11px] text-slate-500">

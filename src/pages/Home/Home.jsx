@@ -27,6 +27,7 @@ import NewArrivalsSection from "./sections/NewArrivalsSection";
 import BannerSection from "../../Components/BannerSection";
 import HomeShimmer from "./components/HomeShimmer";
 import CategorySection from "./sections/CategorySection";
+import RecentlyViewedSection from "./sections/RecentlyViewedSection";
 import TopRatedServiceProviders from "./sections/TopRatedServiceProviders";
 import PopularFoodSpots from "./sections/PopularFoodSpots";
 
@@ -160,6 +161,7 @@ function Home() {
     <div className="min-h-screen bg-[#fafafa] font-sans antialiased text-slate-900 pb-6 space-y-3 sm:space-y-4 animate-fadeIn">
       {/* Hero Carousel Banner */}
       <HeroBanner />
+
       {/* Flash Deals */}
       <FlashDeals />
 
@@ -243,6 +245,8 @@ function Home() {
 
       <AppNewsletterSocial />
 
+      {/* Recently Viewed Activity (Products, Services & Stores) */}
+      <RecentlyViewedSection />
       <WhyChooseUs />
     </div>
   );

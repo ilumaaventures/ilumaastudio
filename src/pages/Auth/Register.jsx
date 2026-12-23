@@ -36,6 +36,7 @@ const Register = () => {
     phone: "",
     password: "",
     referralCode: "",
+    acceptsTermsAndPrivacy: false,
   });
 
   const [sendingOTP, setSendingOTP] = useState(false);
@@ -148,6 +149,11 @@ const Register = () => {
       return;
     }
 
+    if (!formData.acceptsTermsAndPrivacy) {
+      toast.error("Please accept the Terms of Service and Privacy Policy.");
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const res = await dispatch(
@@ -157,6 +163,7 @@ const Register = () => {
           phone: formData.phone.trim(),
           password: formData.password,
           referralCode: formData.referralCode.trim().toUpperCase(),
+          acceptsTermsAndPrivacy: formData.acceptsTermsAndPrivacy,
         }),
       );
       toast.success(res?.message || "Registration Successful!");
@@ -541,23 +548,42 @@ const Register = () => {
                 </div>
               </div>
             )}
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-              <input type="checkbox" className="mr-2" />
-              Accept our{" "}
-              <Link
-                to="/terms"
-                className="text-[#2563eb] hover:underline font-semibold"
-              >
-                Terms of Service
-              </Link>{" "}
-              and{" "}
-              <Link
-                to="/privacy"
-                className="text-[#2563eb] hover:underline font-semibold"
-              >
-                Privacy Policy
-              </Link>
-            </div>
+            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-3 text-[11px] text-slate-600 dark:text-slate-300 font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.acceptsTermsAndPrivacy}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    acceptsTermsAndPrivacy: e.target.checked,
+                  }))
+                }
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#2563eb] cursor-pointer shrink-0"
+              />
+              <span>
+                I have read and accept the{" "}
+                <Link
+                  to="/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-[#2563eb] hover:underline font-semibold"
+                >
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link
+                  to="/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-[#2563eb] hover:underline font-semibold"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
             {/* Single Submit Button */}
             <div className="">
               {emailVerified ? (

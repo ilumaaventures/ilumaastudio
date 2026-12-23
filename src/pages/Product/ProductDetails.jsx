@@ -62,6 +62,7 @@ import ProductCard from "../../Components/ProductCard";
 import toast from "react-hot-toast";
 import { BulkPurchaseSection } from "../../Components/B2B";
 import { useCurrency } from "../../context/CurrencyContext";
+import { recordRecentlyViewed } from "../../utils/recentlyViewed";
 
 const DEFAULT_POLICIES = [
   {
@@ -292,6 +293,32 @@ function ProductDetails() {
         }
 
         setProduct(pData);
+        if (pData && (pData._id || pData.id)) {
+          recordRecentlyViewed({
+            id: pData._id || pData.id,
+            type: "product",
+            title: pData.name || "Product",
+            subtitle:
+              pData.business?.businessName ||
+              pData.business?.name ||
+              pData.brand ||
+              "",
+            category:
+              typeof pData.category === "object"
+                ? pData.category?.name || pData.category?.title || ""
+                : pData.category || "",
+            image:
+              pData.images?.[0]?.url ||
+              pData.images?.[0] ||
+              pData.thumbnail ||
+              pData.image ||
+              "",
+            price: Number(pData.discountPrice || pData.price || 0),
+            originalPrice: Number(pData.originalPrice || pData.price || 0),
+            rating: Number(pData.rating || 0),
+            url: `/products/${pData._id || pData.id}`,
+          });
+        }
 
         if (pData?.images?.length > 0) {
           setSelectedImage(pData.images[0].url);

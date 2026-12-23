@@ -356,6 +356,14 @@ export const filterCatalogProducts = (products = [], { category, search, minPric
     });
 };
 
+export const globalSearch = async (params = {}, signal = undefined) => {
+  const response = await baseApi.get("/public/global-search", {
+    params,
+    signal,
+  });
+  return response.data;
+};
+
 export default {
   fetchStoreDetails,
   fetchStoreConfig,
@@ -380,6 +388,7 @@ export default {
   fetchServiceReviews,
   toggleReviewHelpful,
   fetchStoreFlashDeals,
+  globalSearch,
   resolveImageUrl,
   formatPrice,
   calculateDiscount,

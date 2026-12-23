@@ -176,7 +176,7 @@ function Footer() {
               </li>
               <li>
                 <Link
-                  to="/about"
+                  to="/distributorRegistration"
                   className="hover:text-[#2563eb] transition-colors"
                 >
                   Affiliate Program
